@@ -32,6 +32,17 @@ extension NoteColor {
     }
 }
 
+/// What someone can pick in Settings. Until they do, Plop is light or dark along with the Mac.
+enum ThemeChoice: String, CaseIterable {
+    case light, dark
+    /// Dark mode with a darker sheet.
+    case midnight
+
+    var name: String { rawValue.capitalized }
+
+    var appearance: NSAppearance? { NSAppearance(named: self == .light ? .aqua : .darkAqua) }
+}
+
 enum Theme {
     static let sheet = NoteColor.editor.nsColor
     /// The sheet in the Midnight theme. Everything else in it is the same as in dark mode.

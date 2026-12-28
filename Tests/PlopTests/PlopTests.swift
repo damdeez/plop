@@ -528,8 +528,7 @@ final class ControllerTests {
         #expect(frame.bounds.contains(panel.frame))
     }
 
-    /// On a Mac in light mode, so that it has to stay dark by itself.
-    @Test func midnightIsDarkBehindEveryColorAndRemembered() throws {
+    @Test func themeFollowsTheMacUntilOneIsPicked() throws {
         func isDark(_ view: NSView) -> Bool {
             view.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         }
@@ -538,33 +537,37 @@ final class ControllerTests {
         NSApp.appearance = NSAppearance(named: .aqua)
 
         let (controller, frame) = try launch()
-        #expect(!isDark(frame.editor.textView))
-        #expect(frame.editor.textView.backgroundColor == Theme.sheet)
         controller.toggleSettings()
         let settings = try #require(frame.panel as? SettingsView)
-        #expect(settings.midnightSwitch.state == .off)
-        settings.midnightSwitch.state = .on
-        press(settings.midnightSwitch)
-        #expect(isDark(settings))
+        func shown() -> ThemeChoice { ThemeChoice.allCases[settings.themeControl.selectedSegment] }
+        #expect(shown() == .light)
+        #expect(!isDark(frame.editor))
+        NSApp.appearance = NSAppearance(named: .darkAqua)
+        #expect(shown() == .dark)
+        #expect(isDark(frame.editor))
+
+        // Each one stays, whichever the Mac is set to.
+        for (index, theme) in ThemeChoice.allCases.enumerated() {
+            settings.themeControl.selectedSegment = index
+            press(settings.themeControl)
+            let sheet = theme == .midnight ? Theme.midnightSheet : Theme.sheet
+            let second = try launch()
+            for name in [NSAppearance.Name.aqua, .darkAqua] {
+                NSApp.appearance = NSAppearance(named: name)
+                #expect(shown() == theme)
+                for editor in [frame.editor, second.frame.editor] {
+                    #expect(isDark(editor) == (theme != .light))
+                    #expect(editor.textView.backgroundColor == sheet)
+                }
+            }
+        }
+        // Midnight, the last one, is behind every color.
         for color in NoteColor.allCases {
             controller.changeColor(to: color)
-            #expect(isDark(frame.editor.textView))
             #expect(frame.editor.textView.backgroundColor == Theme.midnightSheet)
             let expected = color == .editor ? Theme.midnightSheet : color.nsColor
             #expect(frame.layer?.backgroundColor == expected.cgColor)
         }
-
-        let second = try launch()
-        #expect(isDark(second.frame.editor.textView))
-        #expect(second.frame.editor.textView.backgroundColor == Theme.midnightSheet)
-        second.controller.toggleSettings()
-        let reopened = try #require(second.frame.panel as? SettingsView)
-        #expect(reopened.midnightSwitch.state == .on)
-        reopened.midnightSwitch.state = .off
-        press(reopened.midnightSwitch)
-        #expect(!isDark(second.frame.editor.textView))
-        #expect(second.frame.editor.textView.backgroundColor == Theme.sheet)
-        #expect(try launch().frame.editor.textView.backgroundColor == Theme.sheet)
     }
 
     @Test func changesMadeOutsideTheAppShowUp() throws {

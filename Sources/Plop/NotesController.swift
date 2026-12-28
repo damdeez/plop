@@ -21,7 +21,7 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
         static let selectionLength = "selectionLength"
         static let fontSize = "fontSize"
         static let staysOnTop = "staysOnTop"
-        static let isMidnight = "isMidnight"
+        static let theme = "theme"
     }
     private static let defaultFontSize: CGFloat = 14
     private let defaults: UserDefaults
@@ -75,7 +75,7 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
         window.contentView = frameView
         window.delegate = self
         window.level = defaults.bool(forKey: Key.staysOnTop) ? .floating : .normal
-        showMidnight(defaults.bool(forKey: Key.isMidnight))
+        showTheme()
         window.center()
         window.setFrameAutosaveName("Main")
         // The remembered size can be from a version that allowed a smaller window.
@@ -246,7 +246,7 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
         let settings = SettingsView(values: settingsValues)
         settings.onOpensAtLogin = { [weak self] in self?.setOpensAtLogin($0) }
         settings.onStaysOnTop = { [weak self] in self?.setStaysOnTop($0) }
-        settings.onMidnight = { [weak self] in self?.setMidnight($0) }
+        settings.onTheme = { [weak self] in self?.setTheme($0) }
         settings.onFontSize = { [weak self] in self?.setFontSize($0) }
         settings.onNoteColor = { [weak self] in self?.changeColor(to: $0) }
         settings.onShowInFinder = { [weak self] in self?.showInFinder() }
@@ -334,16 +334,18 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
         refreshSettings()
     }
 
-    private func setMidnight(_ isMidnight: Bool) {
-        showMidnight(isMidnight)
-        defaults.set(isMidnight, forKey: Key.isMidnight)
+    /// Nil until someone picks one, which leaves it to the Mac.
+    private var theme: ThemeChoice? { defaults.string(forKey: Key.theme).flatMap(ThemeChoice.init) }
+
+    private func setTheme(_ theme: ThemeChoice) {
+        defaults.set(theme.rawValue, forKey: Key.theme)
+        showTheme()
         refreshSettings()
     }
 
-    /// Midnight is dark mode with a darker sheet, whatever the Mac is set to.
-    private func showMidnight(_ isMidnight: Bool) {
-        window.appearance = isMidnight ? NSAppearance(named: .darkAqua) : nil
-        frameView.isMidnight = isMidnight
+    private func showTheme() {
+        window.appearance = theme?.appearance
+        frameView.isMidnight = theme == .midnight
     }
 
     @objc func checkForUpdates() {
@@ -398,7 +400,7 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
     private var settingsValues: SettingsView.Values {
         .init(
             opensAtLogin: LoginItem.isEnabled, staysOnTop: window.level == .floating,
-            isMidnight: frameView.isMidnight, fontSize: editor.fontSize, noteColor: current.color,
+            theme: theme, fontSize: editor.fontSize, noteColor: current.color,
             isCheckingForUpdates: isCheckingForUpdates)
     }
 

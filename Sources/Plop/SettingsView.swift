@@ -5,7 +5,8 @@ final class SettingsView: PanelView {
     struct Values: Equatable {
         var opensAtLogin: Bool
         var staysOnTop: Bool
-        var isMidnight: Bool
+        /// Nil while it follows the Mac.
+        var theme: ThemeChoice?
         var fontSize: CGFloat
         var noteColor: NoteColor
         var isCheckingForUpdates: Bool
@@ -13,7 +14,7 @@ final class SettingsView: PanelView {
 
     var onOpensAtLogin: ((Bool) -> Void)?
     var onStaysOnTop: ((Bool) -> Void)?
-    var onMidnight: ((Bool) -> Void)?
+    var onTheme: ((ThemeChoice) -> Void)?
     var onFontSize: ((CGFloat) -> Void)?
     var onNoteColor: ((NoteColor) -> Void)?
     var onShowInFinder: (() -> Void)?
@@ -23,7 +24,8 @@ final class SettingsView: PanelView {
 
     let loginSwitch = NSSwitch()
     let onTopSwitch = NSSwitch()
-    let midnightSwitch = NSSwitch()
+    let themeControl = NSSegmentedControl(
+        labels: ThemeChoice.allCases.map(\.name), trackingMode: .selectOne, target: nil, action: #selector(themePicked))
     let fontSizeStepper = NSStepper()
     let swatches = NoteColor.allCases.map { SwatchButton(noteColor: $0) }
     let updateButton = NSButton(title: "Check for Updates", target: nil, action: #selector(checkForUpdates))
@@ -42,7 +44,7 @@ final class SettingsView: PanelView {
         grid = NSGridView(views: [
             [Self.label("Open at login"), loginSwitch],
             [Self.label("Keep on top"), onTopSwitch],
-            [Self.label("Midnight theme"), midnightSwitch],
+            [Self.label("Theme"), themeControl],
             [Self.label("Text size"), fontSizeRow],
             [Self.label("This note's color"), colorRow],
             [Self.label("Notes folder"), finderButton],
@@ -60,11 +62,10 @@ final class SettingsView: PanelView {
         onTopSwitch.action = #selector(onTopSwitched)
         onTopSwitch.setAccessibilityLabel("Keep on top")
 
-        midnightSwitch.controlSize = .small
-        midnightSwitch.target = self
-        midnightSwitch.action = #selector(midnightSwitched)
-        midnightSwitch.toolTip = "A near-black editor, in light mode too"
-        midnightSwitch.setAccessibilityLabel("Midnight theme")
+        themeControl.controlSize = .small
+        themeControl.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        themeControl.target = self
+        themeControl.setAccessibilityLabel("Theme")
 
         fontSizeLabel.font = Theme.font(size: 13)
         fontSizeLabel.textColor = Theme.dimText
@@ -116,16 +117,23 @@ final class SettingsView: PanelView {
 
     override func insertBacktab(_ sender: Any?) { window?.selectPreviousKeyView(sender) }
 
+    /// The theme shown is the Mac's until someone picks one.
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        showValues()
+    }
+
     private func showValues() {
         loginSwitch.state = values.opensAtLogin ? .on : .off
         onTopSwitch.state = values.staysOnTop ? .on : .off
-        midnightSwitch.state = values.isMidnight ? .on : .off
+        let isDark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        themeControl.selectedSegment = ThemeChoice.allCases.firstIndex(of: values.theme ?? (isDark ? .dark : .light))!
         updateButton.isEnabled = !values.isCheckingForUpdates
         fontSizeLabel.stringValue = "\(Int(values.fontSize)) pt"
         fontSizeStepper.doubleValue = values.fontSize
         for swatch in swatches {
             swatch.isChosen = swatch.noteColor == values.noteColor
-            swatch.isMidnight = values.isMidnight
+            swatch.isMidnight = values.theme == .midnight
         }
     }
 
@@ -138,7 +146,7 @@ final class SettingsView: PanelView {
 
     @objc private func loginSwitched() { onOpensAtLogin?(loginSwitch.state == .on) }
     @objc private func onTopSwitched() { onStaysOnTop?(onTopSwitch.state == .on) }
-    @objc private func midnightSwitched() { onMidnight?(midnightSwitch.state == .on) }
+    @objc private func themePicked() { onTheme?(ThemeChoice.allCases[themeControl.selectedSegment]) }
     @objc private func fontSizeStepped() { onFontSize?(fontSizeStepper.doubleValue) }
     @objc private func swatchPressed(_ swatch: SwatchButton) { onNoteColor?(swatch.noteColor) }
     @objc private func showInFinder() { onShowInFinder?() }
