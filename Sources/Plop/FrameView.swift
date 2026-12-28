@@ -7,6 +7,7 @@ final class FrameView: NSView {
     let listButton = TitleBarButton()
     let dictationButton = TitleBarButton()
     let settingsButton = TitleBarButton()
+    let savedMark = NSImageView()
 
     var noteColor = NoteColor.cobalt {
         didSet {
@@ -33,6 +34,20 @@ final class FrameView: NSView {
         didSet {
             style(titleButton, title, weight: .semibold)
             needsLayout = true
+        }
+    }
+
+    /// A checkmark beside the title. VoiceOver skips it, as it would come up after every pause.
+    var showsSavedMark = false {
+        didSet {
+            guard showsSavedMark != oldValue else { return }
+            let opacity = savedMark.layer?.presentation()?.opacity
+            savedMark.alphaValue = showsSavedMark ? 1 : 0
+            guard window?.isVisible == true, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+            let fade = CABasicAnimation(keyPath: "opacity")
+            fade.fromValue = opacity ?? (oldValue ? 1 : 0)
+            fade.duration = 0.22
+            savedMark.layer?.add(fade, forKey: "saved")
         }
     }
 
@@ -67,6 +82,12 @@ final class FrameView: NSView {
         showDictationButton()
         dictationButton.isHidden = !Dictation.isAvailable
         style(settingsButton, symbol: "gearshape.fill", label: "Settings")
+        savedMark.image = NSImage(systemSymbolName: "checkmark", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 10, weight: .bold))
+        savedMark.wantsLayer = true
+        savedMark.alphaValue = 0
+        savedMark.setAccessibilityElement(false)
+        addSubview(savedMark)
         showNoteColor()
         addSubview(editor)
     }
@@ -91,8 +112,11 @@ final class FrameView: NSView {
         listButton.frame = NSRect(x: icons.frame.minX - listWidth - 8, y: y, width: listWidth, height: height)
         // Only as wide as its text, which leaves the rest of the bar for dragging the window.
         let titleWidth = ceil(titleButton.attributedTitle.size().width) + 6
-        let room = max(0, listButton.frame.minX - left - 16)
+        // The checkmark's space is always kept free, so a long title doesn't move when it shows.
+        let markWidth: CGFloat = 14
+        let room = max(0, listButton.frame.minX - left - 16 - markWidth)
         titleButton.frame = NSRect(x: left, y: y, width: min(titleWidth, room), height: height)
+        savedMark.frame = NSRect(x: titleButton.frame.maxX, y: y, width: markWidth, height: height)
         editor.frame = NSRect(x: 0, y: bar, width: bounds.width, height: bounds.height - bar)
 
         if let panel {
@@ -105,6 +129,8 @@ final class FrameView: NSView {
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         let hit = super.hitTest(point)
+        // The checkmark is only there to look at. The bar around it drags the window.
+        if hit === savedMark { return self }
         // While a panel is open, a click on the sheet closes it instead of moving the cursor.
         if let panel, let hit, !hit.isDescendant(of: panel), hit.isDescendant(of: editor) { return self }
         return hit
@@ -146,6 +172,7 @@ final class FrameView: NSView {
             range: (title.string as NSString).range(of: "All notes"))
         listButton.attributedTitle = title
         for button in [dictationButton, settingsButton] { button.contentTintColor = noteColor.text }
+        savedMark.contentTintColor = noteColor.text
     }
 
     /// A layer's color doesn't follow light and dark mode by itself.

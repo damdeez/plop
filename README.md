@@ -67,7 +67,7 @@ Headings (`# `), list markers, `- [ ]` and `- [x]` items, `// comments`, `"strin
 
 ## Where notes live
 
-In `~/Library/Application Support/Plop/Notes`, one plain text file per note. Typing is saved within a third of a second. Any UTF-8 `.txt` file you put there shows up as a note. Notes with nothing in them are removed when you leave them.
+In `~/Library/Application Support/Plop/Notes`, one plain text file per note. Typing is saved within a third of a second. When you pause, a checkmark by the title shows that it's saved. Any UTF-8 `.txt` file you put there shows up as a note. Notes with nothing in them are removed when you leave them.
 
 ## Development
 
@@ -86,7 +86,7 @@ To put out a new version, change `VERSION` in `scripts/build.sh` in a pull reque
 
 ```bash
 ./scripts/package.sh
-gh release create v0.6.0 build/Plop.zip --generate-notes
+gh release create v0.7.0 build/Plop.zip --generate-notes
 ```
 
 `package.sh` signs the app and has Apple notarize it, which takes an Apple Developer account. The top of the script says what it needs.

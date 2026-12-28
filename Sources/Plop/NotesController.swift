@@ -12,6 +12,8 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
     private var hasUnsavedText = false
     private var saveTimer: Timer?
     private var messageTimer: Timer?
+    /// Waits for a pause in the typing, then for the checkmark to have been seen.
+    private var savedMarkTimer: Timer?
     /// Stays in the title bar until the text is safely on disk.
     private var saveError: (any Error)?
 
@@ -101,6 +103,7 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
         current.text = editor.textView.string
         hasUnsavedText = true
         updateTitle()
+        showSavedMarkAfterPause()
         // Not restarted by each keystroke, so typing without a pause is saved too.
         if saveTimer == nil { scheduleSave(after: 0.3) }
     }
@@ -141,7 +144,33 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
         if saveError != nil {
             saveError = nil
             updateTitle()
+            // The pause may have passed while it couldn't be saved.
+            if savedMarkTimer == nil { showSavedMark() }
         }
+    }
+
+    /// Showing it for every save would make it flicker while typing.
+    private func showSavedMarkAfterPause() {
+        hideSavedMark()
+        savedMarkTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { () -> Void in self?.showSavedMark() }
+        }
+    }
+
+    private func showSavedMark() {
+        hideSavedMark()
+        // Only for text that's in a file, and not beside a message about something else.
+        guard !hasUnsavedText, messageTimer == nil, store.note(id: current.id) != nil else { return }
+        frameView.showsSavedMark = true
+        savedMarkTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { () -> Void in self?.hideSavedMark() }
+        }
+    }
+
+    private func hideSavedMark() {
+        savedMarkTimer?.invalidate()
+        savedMarkTimer = nil
+        frameView.showsSavedMark = false
     }
 
     private func rememberPlace() {
@@ -175,6 +204,7 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
         hasUnsavedText = false
         messageTimer?.invalidate()
         messageTimer = nil
+        hideSavedMark()
         frameView.noteColor = note.color
         editor.show(note.text, selection: selection)
         updateTitle()
@@ -202,6 +232,7 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
 
     private func showMessage(_ message: String) {
         messageTimer?.invalidate()
+        hideSavedMark()
         frameView.title = message
         NSAccessibility.post(
             element: window, notification: .announcementRequested,

@@ -254,6 +254,46 @@ final class ControllerTests {
         #expect(try NoteStore(directory: directory).notes.map(\.text) == ["precious"])
     }
 
+    /// Waits for the timers in the controller, which run while the test sleeps.
+    private func savedMark(in frame: FrameView, becomes isShown: Bool) async throws -> Bool {
+        let deadline = ContinuousClock.now + .seconds(10)
+        while frame.showsSavedMark != isShown, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        return frame.showsSavedMark == isShown
+    }
+
+    @Test func aPauseShowsThatTheNoteIsSaved() async throws {
+        let (controller, frame) = try launch()
+        type("one", in: frame)
+        #expect(controller.save())
+        #expect(!frame.showsSavedMark, "Shows while typing")
+        #expect(try await savedMark(in: frame, becomes: true))
+        #expect(try NoteStore(directory: directory).notes.map(\.text) == ["one"])
+        #expect(try await savedMark(in: frame, becomes: false), "Stays forever")
+
+        type(" two", in: frame)
+        #expect(try await savedMark(in: frame, becomes: true))
+        type(" three", in: frame)
+        #expect(!frame.showsSavedMark, "Stays while typing")
+        #expect(try await savedMark(in: frame, becomes: true))
+        controller.newNote()
+        #expect(!frame.showsSavedMark, "Shows on another note")
+    }
+
+    @Test func theSavedMarkWaitsForAFailedSave() async throws {
+        let (controller, frame) = try launch()
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: directory.path)
+        type("precious", in: frame)
+        try await Task.sleep(for: .seconds(1.5))
+        #expect(frame.title.hasPrefix("Not saved"))
+        #expect(!frame.showsSavedMark)
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: directory.path)
+        #expect(controller.save())
+        #expect(frame.showsSavedMark)
+    }
+
     @Test func changingTheColorKeepsTextCursorAndUndo() throws {
         let (controller, frame) = try launch()
         // Once before the note has a file, and once with text that hasn't been saved yet.
@@ -602,6 +642,10 @@ final class ControllerTests {
         type(String(repeating: "long ", count: 60), in: frame)
         controller.window.layoutIfNeeded()
         #expect(frame.titleButton.frame.maxX < frame.listButton.frame.minX)
+        #expect(frame.savedMark.frame.minX >= frame.titleButton.frame.maxX)
+        #expect(frame.savedMark.frame.maxX < frame.listButton.frame.minX)
+        let mark = NSPoint(x: frame.savedMark.frame.midX, y: frame.savedMark.frame.midY)
+        #expect(frame.hitTest(frame.convert(mark, to: frame.superview)) === frame)
     }
 }
 
