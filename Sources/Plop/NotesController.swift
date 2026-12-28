@@ -25,6 +25,7 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
     private static let defaultFontSize: CGFloat = 14
     private let defaults: UserDefaults
     private var isCheckingForUpdates = false
+    let dictation = Dictation()
 
     init(store: NoteStore, defaults: UserDefaults = .standard) {
         self.store = store
@@ -49,6 +50,9 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
             button.target = self
             button.action = #selector(toggleList)
         }
+        dictation.onChange = { [weak self] in self?.frameView.isListening = $0 }
+        frameView.dictationButton.target = self
+        frameView.dictationButton.action = #selector(toggleDictation)
         frameView.settingsButton.target = self
         frameView.settingsButton.action = #selector(toggleSettings)
 
@@ -291,6 +295,13 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
         } catch {
             showMessage("Color not changed: \(error.localizedDescription)")
         }
+    }
+
+    /// The words go to whatever has the keyboard, so that has to be the note.
+    @objc func toggleDictation() {
+        closePanel()
+        showWindow()
+        dictation.toggle()
     }
 
     @objc func showInFinder() {

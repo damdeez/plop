@@ -5,6 +5,7 @@ final class FrameView: NSView {
     let editor: EditorView
     let titleButton = TitleBarButton()
     let listButton = TitleBarButton()
+    let dictationButton = TitleBarButton()
     let settingsButton = TitleBarButton()
 
     var noteColor = NoteColor.cobalt {
@@ -28,6 +29,8 @@ final class FrameView: NSView {
         }
     }
 
+    var isListening = false { didSet { showDictationButton() } }
+
     /// The note list or the settings, whichever is open.
     var panel: PanelView? {
         didSet {
@@ -44,7 +47,7 @@ final class FrameView: NSView {
         wantsLayer = true
         layer?.backgroundColor = noteColor.nsColor.cgColor
         editor.noteColor = noteColor
-        for button in [titleButton, listButton, settingsButton] {
+        for button in [titleButton, listButton, dictationButton, settingsButton] {
             button.isBordered = false
             button.setButtonType(.momentaryChange)
             button.lineBreakMode = .byTruncatingTail
@@ -54,11 +57,9 @@ final class FrameView: NSView {
         titleButton.alignment = .left
         titleButton.toolTip = "Show all notes"
         style(listButton, "All notes  ⌘B", weight: .regular, color: Theme.onNoteColor)
-        let gear = NSImage(systemSymbolName: "gearshape.fill", accessibilityDescription: "Settings")
-        settingsButton.image = gear?.withSymbolConfiguration(.init(pointSize: 13, weight: .regular))
-        settingsButton.imagePosition = .imageOnly
-        settingsButton.contentTintColor = Theme.onNoteColor
-        settingsButton.toolTip = "Settings"
+        showDictationButton()
+        dictationButton.isHidden = !Dictation.isAvailable
+        style(settingsButton, symbol: "gearshape.fill", label: "Settings")
         addSubview(editor)
     }
 
@@ -77,7 +78,9 @@ final class FrameView: NSView {
         let left: CGFloat = fullScreen ? 16 : 82
         let listWidth = ceil(listButton.attributedTitle.size().width) + 6
         settingsButton.frame = NSRect(x: bounds.width - 24 - 10, y: y, width: 24, height: height)
-        listButton.frame = NSRect(x: settingsButton.frame.minX - listWidth - 8, y: y, width: listWidth, height: height)
+        dictationButton.frame = settingsButton.frame.offsetBy(dx: -28, dy: 0)
+        let icons = dictationButton.isHidden ? settingsButton : dictationButton
+        listButton.frame = NSRect(x: icons.frame.minX - listWidth - 8, y: y, width: listWidth, height: height)
         // Only as wide as its text, which leaves the rest of the bar for dragging the window.
         let titleWidth = ceil(titleButton.attributedTitle.size().width) + 6
         let room = max(0, listButton.frame.minX - left - 16)
@@ -101,6 +104,22 @@ final class FrameView: NSView {
 
     override func mouseDown(with event: NSEvent) {
         if panel != nil { onClickOutsidePanel?() } else { super.mouseDown(with: event) }
+    }
+
+    private func showDictationButton() {
+        if isListening {
+            style(dictationButton, symbol: "stop.circle.fill", label: "Stop dictation")
+        } else {
+            style(dictationButton, symbol: "mic.fill", label: "Start dictation")
+        }
+    }
+
+    private func style(_ button: NSButton, symbol: String, label: String) {
+        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
+        button.image = image?.withSymbolConfiguration(.init(pointSize: 13, weight: .regular))
+        button.imagePosition = .imageOnly
+        button.contentTintColor = Theme.onNoteColor
+        button.toolTip = label
     }
 
     private func style(_ button: NSButton, _ text: String, weight: NSFont.Weight, color: NSColor) {
