@@ -129,6 +129,44 @@ struct WindowTests {
         }
     }
 
+    /// Coloring the line again after an edit mustn't take the cursor to the end of it.
+    @Test(arguments: ["one two three", "- one two three", "# one two three\nnext"])
+    func theCursorStaysWhereTheEditWas(text: String) throws {
+        let editor = EditorView(fontSize: 14)
+        let textView = editor.textView
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 400, height: 300), styleMask: .titled, backing: .buffered,
+            defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = editor
+        window.makeFirstResponder(textView)
+        let middle = (text as NSString).range(of: "two").location
+        let here = NSRange(location: NSNotFound, length: 0)
+        func cursor(after edit: () -> Void) -> NSRange {
+            editor.show(text, selection: NSRange(location: middle, length: 0))
+            edit()
+            return textView.selectedRange()
+        }
+
+        #expect(cursor { textView.insertText("t", replacementRange: here) } == NSRange(location: middle + 1, length: 0))
+        #expect(textView.string == (text as NSString).replacingOccurrences(of: "two", with: "ttwo"))
+        #expect(cursor { textView.deleteBackward(nil) } == NSRange(location: middle - 1, length: 0))
+        #expect(cursor { textView.deleteForward(nil) } == NSRange(location: middle, length: 0))
+        #expect(cursor { textView.insertTab(nil) } == NSRange(location: middle + 1, length: 0))
+        #expect(cursor { textView.deleteWordForward(nil) } == NSRange(location: middle, length: 0))
+        #expect(cursor { textView.insertNewline(nil) }.length == 0)
+        #expect((textView.string as NSString).substring(from: textView.selectedRange().location).hasPrefix("two"))
+        // An accent or another script on its way in, before it's settled.
+        let marked = cursor {
+            textView.setMarkedText("´", selectedRange: NSRange(location: 1, length: 0), replacementRange: here)
+        }
+        #expect(marked == NSRange(location: middle + 1, length: 0))
+        #expect(textView.markedRange() == NSRange(location: middle, length: 1))
+        textView.insertText("é", replacementRange: here)
+        #expect(textView.selectedRange() == NSRange(location: middle + 1, length: 0))
+        #expect(textView.string == (text as NSString).replacingOccurrences(of: "two", with: "étwo"))
+    }
+
     /// The buttons sit under the transparent title bar, which must let clicks through.
     @Test func titleBarButtonsGetClicks() throws {
         _ = NSApplication.shared
@@ -604,6 +642,13 @@ struct TextTests {
         }
         for background in [color.nsColor, color.rowSelection] {
             #expect(contrast(try hex(background), try hex(color.text)) >= 4.5)
+        }
+        // The editor's buttons are a solid color. The rest darken what's behind them, which helps white text.
+        if color == .editor {
+            #expect(contrast(try hex(color.buttonFill), try hex(color.text)) >= 4.5)
+        } else {
+            #expect(try hex(color.buttonFill.withAlphaComponent(1)) == 0)
+            #expect(try hex(color.text) == 0xFFFFFF)
         }
         #expect(contrast(try hex(Theme.sheet), try hex(color.caret)) >= 3)
     }

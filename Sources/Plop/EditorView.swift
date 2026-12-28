@@ -16,6 +16,7 @@ final class EditorView: NSView, NSTextViewDelegate, @preconcurrency NSTextStorag
     private let scrollView = NSScrollView()
     private let gutter: GutterView
     private let storage = NSTextStorage()
+    private let layoutManager = EditLayoutManager()
 
     static let fontSizes: ClosedRange<CGFloat> = 9...32
     var fontSize: CGFloat { didSet { applyFont() } }
@@ -24,7 +25,6 @@ final class EditorView: NSView, NSTextViewDelegate, @preconcurrency NSTextStorag
         self.fontSize = fontSize
 
         // TextKit 1, because the gutter needs line positions from a layout manager.
-        let layoutManager = NSLayoutManager()
         layoutManager.allowsNonContiguousLayout = true
         let container = NSTextContainer(size: NSSize(width: 0, height: CGFloat.greatestFiniteMagnitude))
         container.widthTracksTextView = true
@@ -127,6 +127,7 @@ final class EditorView: NSView, NSTextViewDelegate, @preconcurrency NSTextStorag
         range editedRange: NSRange, changeInLength delta: Int
     ) {
         guard editedMask.contains(.editedCharacters) else { return }
+        layoutManager.typedRange = editedRange
         Highlighter.apply(
             to: textStorage, range: textStorage.mutableString.lineRange(for: editedRange), fontSize: fontSize)
     }
@@ -155,6 +156,24 @@ final class EditorView: NSView, NSTextViewDelegate, @preconcurrency NSTextStorag
     }
 
     @objc private func redrawGutter() { gutter.needsDisplay = true }
+}
+
+/// Tells the text view which characters were edited, and not that their whole line was.
+/// Coloring a line counts as editing it, and the text view puts the cursor at the end of an edit.
+private final class EditLayoutManager: NSLayoutManager {
+    /// The characters in the edit being processed, from before their line was colored.
+    var typedRange: NSRange?
+
+    override func processEditing(
+        for textStorage: NSTextStorage, edited editMask: NSTextStorageEditActions, range newCharRange: NSRange,
+        changeInLength delta: Int, invalidatedRange invalidatedCharRange: NSRange
+    ) {
+        let range = typedRange ?? newCharRange
+        typedRange = nil
+        super.processEditing(
+            for: textStorage, edited: editMask, range: range, changeInLength: delta,
+            invalidatedRange: invalidatedCharRange.union(newCharRange))
+    }
 }
 
 extension NSTextView {

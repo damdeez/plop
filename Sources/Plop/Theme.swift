@@ -7,6 +7,9 @@ extension NoteColor {
     var text: NSColor { self == .editor ? Theme.text : .white }
     var quietText: NSColor { self == .editor ? Theme.dimText : .white.withAlphaComponent(0.72) }
 
+    /// Behind a button on the color. Darker, because lighter would make white text harder to read.
+    var buttonFill: NSColor { self == .editor ? selection : .black.withAlphaComponent(0.22) }
+
     /// Fills the selected row in the list. The sheet's color would hardly show there.
     var rowSelection: NSColor { self == .editor ? selection : nsColor }
 
