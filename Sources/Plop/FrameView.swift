@@ -7,7 +7,7 @@ final class FrameView: NSView {
     let listButton = TitleBarButton()
     let dictationButton = TitleBarButton()
     let settingsButton = TitleBarButton()
-    let savedMark = NSImageView()
+    let savedMark = SavedMark()
 
     var noteColor = NoteColor.cobalt {
         didSet {
@@ -34,20 +34,6 @@ final class FrameView: NSView {
         didSet {
             style(titleButton, title, weight: .semibold)
             needsLayout = true
-        }
-    }
-
-    /// A checkmark beside the title. VoiceOver skips it, as it would come up after every pause.
-    var showsSavedMark = false {
-        didSet {
-            guard showsSavedMark != oldValue else { return }
-            let opacity = savedMark.layer?.presentation()?.opacity
-            savedMark.alphaValue = showsSavedMark ? 1 : 0
-            guard window?.isVisible == true, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
-            let fade = CABasicAnimation(keyPath: "opacity")
-            fade.fromValue = opacity ?? (oldValue ? 1 : 0)
-            fade.duration = 0.22
-            savedMark.layer?.add(fade, forKey: "saved")
         }
     }
 
@@ -82,11 +68,6 @@ final class FrameView: NSView {
         showDictationButton()
         dictationButton.isHidden = !Dictation.isAvailable
         style(settingsButton, symbol: "gearshape.fill", label: "Settings")
-        savedMark.image = NSImage(systemSymbolName: "checkmark", accessibilityDescription: nil)?
-            .withSymbolConfiguration(.init(pointSize: 10, weight: .bold))
-        savedMark.wantsLayer = true
-        savedMark.alphaValue = 0
-        savedMark.setAccessibilityElement(false)
         addSubview(savedMark)
         showNoteColor()
         addSubview(editor)
@@ -162,6 +143,7 @@ final class FrameView: NSView {
         effectiveAppearance.performAsCurrentDrawingAppearance {
             layer?.backgroundColor = noteColor.frame(isMidnight: isMidnight).cgColor
             listButton.layer?.backgroundColor = noteColor.buttonFill.cgColor
+            savedMark.color = noteColor.text
         }
         editor.noteColor = noteColor
         style(titleButton, title, weight: .semibold)
@@ -172,7 +154,6 @@ final class FrameView: NSView {
             range: (title.string as NSString).range(of: "All notes"))
         listButton.attributedTitle = title
         for button in [dictationButton, settingsButton] { button.contentTintColor = noteColor.text }
-        savedMark.contentTintColor = noteColor.text
     }
 
     /// A layer's color doesn't follow light and dark mode by itself.

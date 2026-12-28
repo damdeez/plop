@@ -257,17 +257,17 @@ final class ControllerTests {
     /// Waits for the timers in the controller, which run while the test sleeps.
     private func savedMark(in frame: FrameView, becomes isShown: Bool) async throws -> Bool {
         let deadline = ContinuousClock.now + .seconds(10)
-        while frame.showsSavedMark != isShown, ContinuousClock.now < deadline {
+        while frame.savedMark.isShown != isShown, ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(20))
         }
-        return frame.showsSavedMark == isShown
+        return frame.savedMark.isShown == isShown
     }
 
     @Test func aPauseShowsThatTheNoteIsSaved() async throws {
         let (controller, frame) = try launch()
         type("one", in: frame)
         #expect(controller.save())
-        #expect(!frame.showsSavedMark, "Shows while typing")
+        #expect(!frame.savedMark.isShown, "Shows while typing")
         #expect(try await savedMark(in: frame, becomes: true))
         #expect(try NoteStore(directory: directory).notes.map(\.text) == ["one"])
         #expect(try await savedMark(in: frame, becomes: false), "Stays forever")
@@ -275,10 +275,10 @@ final class ControllerTests {
         type(" two", in: frame)
         #expect(try await savedMark(in: frame, becomes: true))
         type(" three", in: frame)
-        #expect(!frame.showsSavedMark, "Stays while typing")
+        #expect(!frame.savedMark.isShown, "Stays while typing")
         #expect(try await savedMark(in: frame, becomes: true))
         controller.newNote()
-        #expect(!frame.showsSavedMark, "Shows on another note")
+        #expect(!frame.savedMark.isShown, "Shows on another note")
     }
 
     @Test func theSavedMarkWaitsForAFailedSave() async throws {
@@ -287,11 +287,11 @@ final class ControllerTests {
         type("precious", in: frame)
         try await Task.sleep(for: .seconds(1.5))
         #expect(frame.title.hasPrefix("Not saved"))
-        #expect(!frame.showsSavedMark)
+        #expect(!frame.savedMark.isShown)
 
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: directory.path)
         #expect(controller.save())
-        #expect(frame.showsSavedMark)
+        #expect(frame.savedMark.isShown)
     }
 
     @Test func changingTheColorKeepsTextCursorAndUndo() throws {

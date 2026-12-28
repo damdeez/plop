@@ -161,7 +161,7 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
         hideSavedMark()
         // Only for text that's in a file, and not beside a message about something else.
         guard !hasUnsavedText, messageTimer == nil, store.note(id: current.id) != nil else { return }
-        frameView.showsSavedMark = true
+        frameView.savedMark.isShown = true
         savedMarkTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated { () -> Void in self?.hideSavedMark() }
         }
@@ -170,7 +170,7 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
     private func hideSavedMark() {
         savedMarkTimer?.invalidate()
         savedMarkTimer = nil
-        frameView.showsSavedMark = false
+        frameView.savedMark.isShown = false
     }
 
     private func rememberPlace() {

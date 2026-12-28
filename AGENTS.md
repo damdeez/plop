@@ -38,6 +38,7 @@ This copy still shares its settings, such as the last open note and the text siz
 | `NoteStore.swift` | Reads and writes the files |
 | `Note.swift`, `NoteColor.swift`, `Lines.swift` | Plain values and text helpers, no AppKit |
 | `FrameView.swift` | The colored frame and title bar |
+| `SavedMark.swift` | The checkmark that draws itself by the title |
 | `EditorView.swift`, `GutterView.swift` | The editor and its line numbers |
 | `CodeTextView.swift` | What Return and clicks do in lists, checkboxes and links |
 | `ListItem.swift`, `WebLink.swift` | Finding list items and links in a line, no AppKit |
