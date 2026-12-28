@@ -57,7 +57,7 @@ This copy still shares its settings, such as the last open note and the text siz
 - **Highlighting rules stay within one line**, since only edited lines are colored again.
 - **Typing has to stay fast in long notes.** Anything that runs on each keystroke shouldn't walk through the whole text as Swift characters.
 - **Positions in text are UTF-16 offsets**, as in `NSRange`, not `String` indices.
-- **White text has to be readable on every note color**, at 4.5:1 or better. A test checks this.
+- **The text on every note color has to be readable**, at 4.5:1 or better, in light and dark mode. A test checks this.
 
 ## Style
 

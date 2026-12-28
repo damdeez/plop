@@ -1,27 +1,37 @@
 import AppKit
 
 extension NoteColor {
-    var nsColor: NSColor { NSColor(hex: hex) }
+    var nsColor: NSColor { .adaptive(light: lightHex, dark: darkHex) }
+
+    /// Text on the color.
+    var text: NSColor { self == .editor ? Theme.text : .white }
+    var quietText: NSColor { self == .editor ? Theme.dimText : .white.withAlphaComponent(0.72) }
+
+    /// Fills the selected row in the list. The sheet's color would hardly show there.
+    var rowSelection: NSColor { self == .editor ? selection : nsColor }
 
     /// Bright enough to see on the sheet, for the text cursor.
-    var caret: NSColor { .adaptive(light: nsColor, dark: nsColor.blended(withFraction: 0.5, of: .white)!) }
+    var caret: NSColor {
+        if self == .editor { return Theme.text }
+        let color = NSColor(hex: lightHex)
+        return .adaptive(light: color, dark: color.blended(withFraction: 0.5, of: .white)!)
+    }
 
     var selection: NSColor {
-        .adaptive(
-            light: nsColor.blended(withFraction: 0.76, of: .white)!,
-            dark: nsColor.blended(withFraction: 0.35, of: NSColor(hex: 0x23212B))!)
+        if self == .editor { return .adaptive(light: 0xDAD5E4, dark: 0x4B4659) }
+        let color = NSColor(hex: lightHex)
+        return .adaptive(
+            light: color.blended(withFraction: 0.76, of: .white)!,
+            dark: color.blended(withFraction: 0.35, of: NSColor(hex: NoteColor.editor.darkHex))!)
     }
 }
 
 enum Theme {
-    static let sheet = NSColor.adaptive(light: 0xFDFCFF, dark: 0x23212B)
+    static let sheet = NoteColor.editor.nsColor
     static let text = NSColor.adaptive(light: 0x27242F, dark: 0xE9E6F0)
     static let dimText = NSColor.adaptive(light: 0x6C6778, dark: 0x9C96AB)
     static let panel = NSColor.adaptive(light: 0xF3F1F7, dark: 0x302D3A)
     static let panelEdge = NSColor.adaptive(light: 0xCBC6D6, dark: 0x4B4659)
-
-    static let onNoteColor = NSColor.white
-    static let onNoteColorQuiet = NSColor.white.withAlphaComponent(0.72)
 
     static func color(for kind: Highlighter.Kind) -> NSColor {
         switch kind {

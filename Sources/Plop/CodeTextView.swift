@@ -94,7 +94,19 @@ final class CodeTextView: NSTextView {
         }
     }
 
+    /// Whether the mouse is over the text and not something on top of it, like a panel.
+    /// AppKit tells a view about the mouse either way, and a text view then shows its own cursor.
+    func isUncovered(at windowPoint: NSPoint) -> Bool {
+        guard let frame = window?.contentView?.superview else { return false }
+        return frame.hitTest(windowPoint)?.isDescendant(of: self) == true
+    }
+
+    override func cursorUpdate(with event: NSEvent) {
+        if isUncovered(at: event.locationInWindow) { super.cursorUpdate(with: event) }
+    }
+
     override func mouseMoved(with event: NSEvent) {
+        guard isUncovered(at: event.locationInWindow) else { return }
         super.mouseMoved(with: event)
         updateCursor(at: event.locationInWindow, modifiers: event.modifierFlags)
     }
@@ -103,7 +115,7 @@ final class CodeTextView: NSTextView {
         super.flagsChanged(with: event)
         guard let window else { return }
         let point = window.mouseLocationOutsideOfEventStream
-        guard visibleRect.contains(convert(point, from: nil)) else { return }
+        guard isUncovered(at: point) else { return }
         if !updateCursor(at: point, modifiers: event.modifierFlags) { NSCursor.iBeam.set() }
     }
 

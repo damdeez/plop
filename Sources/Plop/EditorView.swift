@@ -6,6 +6,7 @@ final class EditorView: NSView, NSTextViewDelegate, @preconcurrency NSTextStorag
 
     var noteColor = NoteColor.cobalt {
         didSet {
+            gutter.noteColor = noteColor
             textView.insertionPointColor = noteColor.caret
             textView.selectedTextAttributes = [.backgroundColor: noteColor.selection]
         }
