@@ -19,7 +19,7 @@ Inspired by [Boop](https://github.com/IvanMathy/Boop).
 
 Needs macOS 14 or later, on Apple silicon or Intel.
 
-1. Sign in to GitHub with an account that can see this repo, and download `Plop.zip` from the [latest release](https://github.com/damdeez/plop/releases/latest).
+1. Download `Plop.zip` from the [latest release](https://github.com/damdeez/plop/releases/latest).
 2. Open the zip and drag Plop to your Applications folder.
 3. Open Plop. macOS blocks it the first time, because it isn't notarized by Apple.
 4. Go to System Settings > Privacy & Security, scroll down and click **Open Anyway**. You only do this once per version.
@@ -63,11 +63,16 @@ In `~/Library/Application Support/Plop/Notes`, one plain text file per note. Typ
 
 ## Development
 
+Swift 6 and AppKit, with no dependencies.
+
 ```bash
 swift test
+swift format lint --strict -r Sources Tests scripts Package.swift
 ```
 
-`./scripts/build.sh` makes `build/Plop.app` without installing it. The icon is drawn by `scripts/make-icon.swift`.
+`./scripts/build.sh` makes `build/Plop.app` without installing it. The icon is drawn by `scripts/make-icon.swift`. [AGENTS.md](AGENTS.md) says where things are and what to watch out for. It's written for coding agents, but it works for people too.
+
+To try things without touching your own notes, set `PLOP_NOTES_DIR` to another folder.
 
 To put out a new version, change `VERSION` in `scripts/build.sh`, commit and push, then:
 
@@ -76,4 +81,10 @@ To put out a new version, change `VERSION` in `scripts/build.sh`, commit and pus
 gh release create v0.2.0 build/Plop.zip --generate-notes
 ```
 
-To try things without touching your own notes, set `PLOP_NOTES_DIR` to another folder.
+## Contributing
+
+This is a personal project, kept small on purpose. Bug reports and small fixes are welcome, though I may not get to everything. For a new feature, open an issue first.
+
+## License
+
+[MIT](LICENSE)
