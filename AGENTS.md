@@ -30,6 +30,7 @@ This copy still shares its settings, such as the last open note and the text siz
 | --- | --- |
 | `AppDelegate.swift` | Launching and quitting |
 | `MainMenu.swift` | Menus and shortcuts |
+| `LoginItem.swift` | The Open at Login setting |
 | `NotesController.swift` | Ties the window to the notes: saving, switching, trashing |
 | `NoteStore.swift` | Reads and writes the files |
 | `Note.swift`, `Ink.swift`, `Lines.swift` | Plain values and text helpers, no AppKit |

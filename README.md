@@ -49,6 +49,8 @@ This builds the app, puts it in `/Applications` and opens it.
 | ⌘+ ⌘- ⌘0 | Text size |
 | ⇧⌘R | Show the note in Finder |
 
+To have Plop open when you log in, choose **Plop > Open at Login**.
+
 <img src="docs/images/all-notes.png" width="680" alt="The list of all notes, each with its ink, line count, title and when it was last edited">
 
 The number beside each note is how many lines it has.
