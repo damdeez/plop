@@ -86,7 +86,7 @@ To put out a new version, change `VERSION` in `scripts/build.sh` in a pull reque
 
 ```bash
 ./scripts/package.sh
-gh release create v0.3.0 build/Plop.zip --generate-notes
+gh release create v0.4.0 build/Plop.zip --generate-notes
 ```
 
 `package.sh` signs the app and has Apple notarize it, which takes an Apple Developer account. The top of the script says what it needs.
