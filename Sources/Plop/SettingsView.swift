@@ -4,20 +4,26 @@ import AppKit
 final class SettingsView: PanelView {
     struct Values: Equatable {
         var opensAtLogin: Bool
+        var staysOnTop: Bool
         var fontSize: CGFloat
         var noteColor: NoteColor
+        var isCheckingForUpdates: Bool
     }
 
     var onOpensAtLogin: ((Bool) -> Void)?
+    var onStaysOnTop: ((Bool) -> Void)?
     var onFontSize: ((CGFloat) -> Void)?
     var onNoteColor: ((NoteColor) -> Void)?
     var onShowInFinder: (() -> Void)?
+    var onCheckForUpdates: (() -> Void)?
 
     var values: Values { didSet { showValues() } }
 
     let loginSwitch = NSSwitch()
+    let onTopSwitch = NSSwitch()
     let fontSizeStepper = NSStepper()
     let swatches = NoteColor.allCases.map { SwatchButton(noteColor: $0) }
+    let updateButton = NSButton(title: "Check for Updates", target: nil, action: #selector(checkForUpdates))
     private let fontSizeLabel = NSTextField(labelWithString: "")
     private let grid: NSGridView
 
@@ -32,9 +38,11 @@ final class SettingsView: PanelView {
         let finderButton = NSButton(title: "Show in Finder", target: nil, action: #selector(showInFinder))
         grid = NSGridView(views: [
             [Self.label("Open at login"), loginSwitch],
+            [Self.label("Keep on top"), onTopSwitch],
             [Self.label("Text size"), fontSizeRow],
             [Self.label("This note's color"), colorRow],
             [Self.label("Notes folder"), finderButton],
+            [Self.label("Version \(Updates.currentVersion)"), updateButton],
         ])
         super.init(placement: .trailing, maxWidth: 360)
 
@@ -42,6 +50,11 @@ final class SettingsView: PanelView {
         loginSwitch.target = self
         loginSwitch.action = #selector(loginSwitched)
         loginSwitch.setAccessibilityLabel("Open at login")
+
+        onTopSwitch.controlSize = .small
+        onTopSwitch.target = self
+        onTopSwitch.action = #selector(onTopSwitched)
+        onTopSwitch.setAccessibilityLabel("Keep on top")
 
         fontSizeLabel.font = Theme.font(size: 13)
         fontSizeLabel.textColor = Theme.dimText
@@ -57,9 +70,11 @@ final class SettingsView: PanelView {
             swatch.target = self
             swatch.action = #selector(swatchPressed)
         }
-        finderButton.target = self
-        finderButton.controlSize = .small
-        finderButton.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        for button in [finderButton, updateButton] {
+            button.target = self
+            button.controlSize = .small
+            button.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        }
 
         grid.column(at: 1).xPlacement = .trailing
         grid.rowAlignment = .none
@@ -93,6 +108,8 @@ final class SettingsView: PanelView {
 
     private func showValues() {
         loginSwitch.state = values.opensAtLogin ? .on : .off
+        onTopSwitch.state = values.staysOnTop ? .on : .off
+        updateButton.isEnabled = !values.isCheckingForUpdates
         fontSizeLabel.stringValue = "\(Int(values.fontSize)) pt"
         fontSizeStepper.doubleValue = values.fontSize
         for swatch in swatches { swatch.isChosen = swatch.noteColor == values.noteColor }
@@ -106,9 +123,11 @@ final class SettingsView: PanelView {
     }
 
     @objc private func loginSwitched() { onOpensAtLogin?(loginSwitch.state == .on) }
+    @objc private func onTopSwitched() { onStaysOnTop?(onTopSwitch.state == .on) }
     @objc private func fontSizeStepped() { onFontSize?(fontSizeStepper.doubleValue) }
     @objc private func swatchPressed(_ swatch: SwatchButton) { onNoteColor?(swatch.noteColor) }
     @objc private func showInFinder() { onShowInFinder?() }
+    @objc private func checkForUpdates() { onCheckForUpdates?() }
 }
 
 /// A dot of one of the note colors, with a ring around it when it's the note's own.

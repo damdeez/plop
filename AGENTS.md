@@ -37,7 +37,10 @@ This copy still shares its settings, such as the last open note and the text siz
 | `NoteStore.swift` | Reads and writes the files |
 | `Note.swift`, `NoteColor.swift`, `Lines.swift` | Plain values and text helpers, no AppKit |
 | `FrameView.swift` | The colored frame and title bar |
-| `EditorView.swift`, `GutterView.swift` | The text view and its line numbers |
+| `EditorView.swift`, `GutterView.swift` | The editor and its line numbers |
+| `CodeTextView.swift` | What Return and clicks do in lists, checkboxes and links |
+| `ListItem.swift`, `WebLink.swift` | Finding list items and links in a line, no AppKit |
+| `Updates.swift` | Looks up the latest release, the only code that goes online |
 | `Highlighter.swift` | Which text gets which color |
 | `PanelView.swift` | What the two panels below share |
 | `NoteListView.swift` | The ⌘B list |

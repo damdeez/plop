@@ -259,6 +259,114 @@ final class ControllerTests {
         #expect(try launch().frame.editor.fontSize == 19)
     }
 
+    @Test func keepOnTopIsRemembered() throws {
+        let (controller, frame) = try launch()
+        #expect(controller.window.level == .normal)
+        controller.toggleSettings()
+        let settings = try #require(frame.panel as? SettingsView)
+        settings.onTopSwitch.state = .on
+        press(settings.onTopSwitch)
+        #expect(controller.window.level == .floating)
+
+        let second = try launch()
+        #expect(second.controller.window.level == .floating)
+        second.controller.toggleStaysOnTop()
+        #expect(second.controller.window.level == .normal)
+        #expect(try launch().controller.window.level == .normal)
+    }
+
+    @Test func checkingABoxIsSavedAndCanBeUndone() throws {
+        let (controller, frame) = try launch()
+        let textView = frame.editor.textView
+        let original = "- [ ] eggs\n- [x] milk\nplain\n1. [ ] tea"
+        // Not typed, because undo groups everything that happens in one event.
+        frame.editor.show(original)
+        textView.setSelectedRange(NSRange(location: 8, length: 0))
+        textView.toggleCheckboxes(nil)
+        #expect(textView.string.hasPrefix("- [x] eggs\n"))
+        #expect(textView.selectedRange() == NSRange(location: 8, length: 0))
+        #expect(controller.save())
+        #expect(try NoteStore(directory: directory).notes.first?.text == textView.string)
+        textView.undoManager?.undo()
+        #expect(textView.string == original)
+
+        // A mix gets checked first, then all of it unchecked.
+        textView.selectAll(nil)
+        textView.toggleCheckboxes(nil)
+        #expect(textView.string == "- [x] eggs\n- [x] milk\nplain\n1. [x] tea")
+        textView.toggleCheckboxes(nil)
+        #expect(textView.string == "- [ ] eggs\n- [ ] milk\nplain\n1. [ ] tea")
+    }
+
+    @Test func returnContinuesAndEndsLists() throws {
+        let (_, frame) = try launch()
+        let textView = frame.editor.textView
+        func pressReturn(after text: String) -> String {
+            frame.editor.show(text, selection: NSRange(location: (text as NSString).length, length: 0))
+            textView.insertNewline(nil)
+            return textView.string
+        }
+        #expect(pressReturn(after: "- eggs") == "- eggs\n- ")
+        #expect(pressReturn(after: "  * eggs 🥚") == "  * eggs 🥚\n  * ")
+        #expect(pressReturn(after: "- [x] eggs") == "- [x] eggs\n- [ ] ")
+        #expect(pressReturn(after: "9. eggs") == "9. eggs\n10. ")
+        #expect(pressReturn(after: "- eggs\n- ") == "- eggs\n")
+        #expect(pressReturn(after: "- [ ] ") == "")
+        #expect(pressReturn(after: "\tcode") == "\tcode\n\t")
+        #expect(pressReturn(after: "-5 degrees") == "-5 degrees\n")
+        #expect(pressReturn(after: "3.5 km") == "3.5 km\n")
+
+        // Before the marker, it only makes room above.
+        frame.editor.show("- eggs")
+        textView.insertNewline(nil)
+        #expect(textView.string == "\n- eggs")
+    }
+
+    @Test func clicksFindCheckboxesAndLinks() throws {
+        let (controller, frame) = try launch()
+        controller.window.layoutIfNeeded()
+        let textView = frame.editor.textView
+        let text = "🥚\n- [ ] eggs from https://example.com/a."
+        frame.editor.show(text)
+        let layout = try #require(textView.layoutManager)
+        func center(of character: Int) throws -> NSPoint {
+            let glyph = layout.glyphIndexForCharacter(at: character)
+            let rect = layout.boundingRect(
+                forGlyphRange: NSRange(location: glyph, length: 1), in: try #require(textView.textContainer))
+            return NSPoint(x: rect.midX + textView.textContainerOrigin.x, y: rect.midY + textView.textContainerOrigin.y)
+        }
+        let box = (text as NSString).range(of: "[ ]").location
+        for character in box...box + 2 { #expect(textView.box(at: try center(of: character))?.position == box + 1) }
+        #expect(textView.box(at: try center(of: box + 5)) == nil)
+        #expect(textView.box(at: try center(of: box - 2)) == nil)
+        let link = (text as NSString).range(of: "example").location
+        #expect(textView.link(at: try center(of: link))?.absoluteString == "https://example.com/a")
+        #expect(textView.link(at: try center(of: box + 5)) == nil)
+
+        var opened: [URL] = []
+        textView.openLink = { opened.append($0) }
+        func click(_ point: NSPoint, _ modifiers: NSEvent.ModifierFlags = []) throws {
+            let event = NSEvent.mouseEvent(
+                with: .leftMouseDown, location: textView.convert(point, to: nil), modifierFlags: modifiers,
+                timestamp: 0, windowNumber: controller.window.windowNumber, context: nil, eventNumber: 0,
+                clickCount: 1, pressure: 1)
+            textView.mouseDown(with: try #require(event))
+        }
+        try click(try center(of: link), .command)
+        #expect(opened.map(\.absoluteString) == ["https://example.com/a"])
+        #expect(textView.string == text)
+        try click(try center(of: box))
+        #expect(textView.string == text.replacing("[ ]", with: "[x]"))
+        try click(try center(of: box))
+        #expect(textView.string == text)
+        #expect(opened.count == 1)
+
+        // The empty space after the end of a line isn't part of it.
+        var beyond = try center(of: (text as NSString).length - 2)
+        beyond.x += 200
+        #expect(textView.link(at: beyond) == nil)
+    }
+
     @Test func onlyOnePanelIsOpenAndItHoldsTheKeyboard() throws {
         let (controller, frame) = try launch()
         type("text", in: frame)
@@ -337,6 +445,31 @@ struct TextTests {
         #expect(kinds("{\"a\": 1}")[.key] == ["\"a\""])
         #expect(kinds("- [x] done\n- [ ] open")[.done] == ["- [x] done"])
         #expect(kinds("# Title\n#tag")[.heading] == ["# Title"])
+    }
+
+    @Test func linksLeaveOutThePunctuationAroundThem() {
+        func link(_ text: String) -> String? {
+            WebLink.url(in: text, at: (text as NSString).range(of: "//").location)?.absoluteString
+        }
+        #expect(link("see https://a.com/b, then") == "https://a.com/b")
+        #expect(link("(https://a.com/b).") == "https://a.com/b")
+        #expect(link("https://a.com/Plop_(sound)") == "https://a.com/Plop_(sound)")
+        #expect(link("[a](https://a.com/b?c=d#e)") == "https://a.com/b?c=d#e")
+        #expect(link("file://etc/passwd") == nil)
+        #expect(WebLink.url(in: "a https://a.com", at: 0) == nil)
+    }
+
+    @Test func updatesCompareVersionsAsNumbers() throws {
+        func check(_ tag: String, _ current: String) throws -> Updates.Result {
+            try Updates.result(from: Data(#"{"tag_name": "\#(tag)"}"#.utf8), currentVersion: current)
+        }
+        #expect(try check("v0.3.0", "0.3.0") == .upToDate)
+        #expect(try check("v0.10.0", "0.9.1") == .available(version: "0.10.0"))
+        #expect(try check("v0.2.1", "0.3.0") == .upToDate)
+        #expect(throws: Updates.UnexpectedReply.self) { try check("nightly", "0.3.0") }
+        #expect(throws: Updates.UnexpectedReply.self) {
+            try Updates.result(from: Data("{}".utf8), currentVersion: "0.3.0")
+        }
     }
 
     @Test func lineStarts() {
