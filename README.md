@@ -50,10 +50,6 @@ This builds the app, puts it in `/Applications` and opens it.
 | ⇧⌘R | Show the note in Finder |
 | ⌘, | Settings |
 
-## Settings
-
-Click the gear at the top right, or choose **Plop > Settings…**. That's where you have Plop open at login, change the text size and pick this note's color.
-
 <img src="docs/images/all-notes.png" width="680" alt="The list of all notes, each with its color, line count, title and when it was last edited">
 
 The number beside each note is how many lines it has.
