@@ -9,7 +9,7 @@ A small macOS scratchpad that looks like a code editor and keeps what you type. 
 *Made-up notes.*
 
 - **Saves itself.** No save button, no file names. Plop reopens on the note you left, with the cursor where it was.
-- **Every note has its own ink.** It colours the window's frame, so you can tell which note you're in at a glance.
+- **Every note has its own ink.** It colours the window's frame, so you can tell which note you're in at a glance. Plop picks one of six for a new note, and the **Ink** menu changes it.
 - **Plain text.** Each note is a `.txt` file on your Mac. Nothing is sent anywhere.
 - **Light and dark.** It follows your Mac's setting.
 

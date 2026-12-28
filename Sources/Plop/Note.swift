@@ -1,7 +1,7 @@
 import Foundation
 
 struct Note: Identifiable, Equatable {
-    /// The file name, which never changes once the note exists.
+    /// The file name. It ends in the note's ink, so it only changes when the ink does.
     let id: String
     var text: String
     var modified: Date

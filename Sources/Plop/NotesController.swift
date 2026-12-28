@@ -248,6 +248,21 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
         }
     }
 
+    /// Uses the ink in the menu item's `representedObject`.
+    @objc func changeInk(_ item: NSMenuItem) {
+        guard let ink = item.representedObject as? Ink else { return }
+        // The list would still have the old file name.
+        closeList()
+        guard save() else { return }
+        do {
+            current = try store.changeInk(of: current, to: ink)
+            frameView.ink = current.ink
+            rememberPlace()
+        } catch {
+            showMessage("Ink not changed: \(error.localizedDescription)")
+        }
+    }
+
     @objc func showInFinder() {
         save()
         if store.note(id: current.id) != nil {
@@ -267,7 +282,15 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
     }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
-        item.action == #selector(moveToTrash) ? store.note(id: current.id) != nil || !current.isBlank : true
+        switch item.action {
+        case #selector(moveToTrash):
+            return store.note(id: current.id) != nil || !current.isBlank
+        case #selector(changeInk(_:)):
+            item.state = item.representedObject as? Ink == current.ink ? .on : .off
+            return true
+        default:
+            return true
+        }
     }
 
     // MARK: Window

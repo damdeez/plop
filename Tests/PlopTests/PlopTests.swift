@@ -49,6 +49,28 @@ struct NoteStoreTests {
         #expect(Set(store.notes.map(\.ink)).count == Ink.allCases.count)
     }
 
+    @Test func changingTheInkRenamesTheFileAndNothingElse() throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try NoteStore(directory: directory)
+        for (id, text) in [("a-teal.txt", "one"), ("a-rust.txt", "two"), ("my.old note.txt", "three")] {
+            try Data(text.utf8).write(to: directory.appending(path: id))
+        }
+        try store.reload()
+
+        // The name it wants is taken, so it gets a number instead of replacing that note.
+        let renamed = try store.changeInk(of: try #require(store.note(id: "a-teal.txt")), to: .rust)
+        #expect(renamed.id == "a-2-rust.txt")
+        let other = try store.changeInk(of: try #require(store.note(id: "my.old note.txt")), to: .pine)
+        #expect(other.id == "my.old note-pine.txt" || other.id == "my.old note.txt")
+        #expect(other.ink == .pine)
+
+        let reopened = try NoteStore(directory: directory)
+        #expect(reopened.note(id: "a-2-rust.txt")?.text == "one")
+        #expect(reopened.note(id: "a-rust.txt")?.text == "two")
+        #expect(Set(reopened.notes.map(\.text)) == ["one", "two", "three"])
+        #expect(Set(reopened.notes.map(\.id)) == Set(store.notes.map(\.id)))
+    }
+
     @Test func onlyBlankNotesAreDiscarded() throws {
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = try NoteStore(directory: directory)
@@ -188,6 +210,43 @@ final class ControllerTests {
         #expect(controller.save())
         #expect(frame.title == "precious")
         #expect(try NoteStore(directory: directory).notes.map(\.text) == ["precious"])
+    }
+
+    @Test func changingTheInkKeepsTextCursorAndUndo() throws {
+        let (controller, frame) = try launch()
+        let item = NSMenuItem()
+        // Once before the note has a file, and once with text that hasn't been saved yet.
+        for ink in [Ink.violet, .pine] {
+            item.representedObject = ink
+            controller.changeInk(item)
+            #expect(frame.ink == ink)
+            if ink == .violet { type("typed just now", in: frame) }
+        }
+        frame.editor.textView.setSelectedRange(NSRange(location: 5, length: 4))
+        item.representedObject = Ink.teal
+        controller.changeInk(item)
+        #expect(frame.editor.textView.selectedRange() == NSRange(location: 5, length: 4))
+        #expect(frame.editor.textView.undoManager?.canUndo == true)
+        #expect(controller.prepareToQuit())
+
+        let second = try launch()
+        #expect(second.frame.ink == .teal)
+        #expect(second.frame.editor.textView.string == "typed just now")
+        #expect(second.frame.editor.textView.selectedRange() == NSRange(location: 5, length: 4))
+        #expect(try NoteStore(directory: directory).notes.count == 1)
+    }
+
+    @Test func theInkMenuTicksTheNotesInk() throws {
+        let (controller, frame) = try launch()
+        let menu = MainMenu.make(for: controller)
+        let items = try #require(menu.items.compactMap(\.submenu).first { $0.title == "Ink" }).items
+        #expect(items.count == Ink.allCases.count)
+        for chosen in items {
+            controller.changeInk(chosen)
+            #expect(items.allSatisfy(controller.validateMenuItem))
+            #expect(items.filter { $0.state == .on } == [chosen])
+            #expect(chosen.title == frame.ink.name)
+        }
     }
 
     @Test func changesMadeOutsideTheAppShowUp() throws {

@@ -43,7 +43,7 @@ This copy still shares its settings, such as the last open note and the text siz
 ## Rules that aren't obvious from the code
 
 - **Never lose text.** If a save fails, the text stays on screen, the title bar says so, and leaving the note or quitting is held back. Keep that true for anything that changes the current note.
-- **A note's file name is its identity.** It ends in the ink's name, like `2026-12-27-170422-teal.txt`. Renaming an `Ink` case changes the colour of existing notes.
+- **A note's file name is its identity.** It ends in the ink's name, like `2026-12-27-170422-teal.txt`. Changing a note's ink renames its file, and must never replace another one. Renaming an `Ink` case changes the colour of existing notes.
 - **The editor uses TextKit 1**, because the gutter needs `NSLayoutManager`. Don't switch it to TextKit 2 without replacing the gutter.
 - **Highlighting runs in `willProcessEditing`**, before AppKit picks fallback fonts. In `didProcessEditing` it makes emoji and other scripts disappear.
 - **Highlighting rules stay within one line**, since only edited lines are coloured again.

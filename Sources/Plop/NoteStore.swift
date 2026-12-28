@@ -66,6 +66,25 @@ final class NoteStore {
         sort()
     }
 
+    /// Gives a note another ink, which renames its file if it has one.
+    /// - Returns: The note under its new name.
+    func changeInk(of note: Note, to ink: Ink) throws -> Note {
+        guard note.ink != ink else { return note }
+        var copy = 1
+        var id = ink.noteID(replacingInkIn: note.id)
+        while FileManager.default.fileExists(atPath: url(for: id).path) {
+            copy += 1
+            id = ink.noteID(replacingInkIn: note.id, copy: copy)
+        }
+        let renamed = Note(id: id, text: note.text, modified: note.modified)
+        if let index = notes.firstIndex(where: { $0.id == note.id }) {
+            // Fails rather than replace a file that turned up in the meantime.
+            try FileManager.default.moveItem(at: url(for: note.id), to: url(for: id))
+            notes[index] = Note(id: id, text: notes[index].text, modified: notes[index].modified)
+        }
+        return renamed
+    }
+
     /// Moves the file to the Trash, so it can be put back.
     func trash(id: String) throws {
         try FileManager.default.trashItem(at: url(for: id), resultingItemURL: nil)

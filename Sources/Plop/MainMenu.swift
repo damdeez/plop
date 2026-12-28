@@ -8,7 +8,10 @@ enum MainMenu {
         NSApp.windowsMenu = windowMenu
 
         let main = NSMenu()
-        for menu in [appMenu(), fileMenu(controller), editMenu(), viewMenu(controller), windowMenu] {
+        let menus = [
+            appMenu(), fileMenu(controller), editMenu(), viewMenu(controller), inkMenu(controller), windowMenu,
+        ]
+        for menu in menus {
             main.addItem(submenu(menu))
         }
         return main
@@ -88,6 +91,21 @@ enum MainMenu {
                 item("Smaller Text", #selector(NotesController.smallerText), "-", target: controller),
                 item("Default Text Size", #selector(NotesController.defaultTextSize), "0", target: controller),
             ])
+    }
+
+    private static func inkMenu(_ controller: NotesController) -> NSMenu {
+        menu(
+            "Ink",
+            Ink.allCases.map { ink in
+                let item = item(ink.name, #selector(NotesController.changeInk(_:)), target: controller)
+                item.representedObject = ink
+                item.image = NSImage(size: NSSize(width: 14, height: 14), flipped: false) { rect in
+                    ink.color.setFill()
+                    NSBezierPath(ovalIn: rect.insetBy(dx: 1, dy: 1)).fill()
+                    return true
+                }
+                return item
+            })
     }
 
     private static func windowMenu() -> NSMenu {
