@@ -14,6 +14,8 @@ swift format lint --strict -r Sources Tests scripts Package.swift   # must be cl
 
 `./scripts/install.sh` replaces the copy in `/Applications` and restarts it. Don't run it unless asked.
 
+`main` only changes through pull requests, which check the formatting, run the tests and build the app on GitHub. Work on a branch, and leave merging to the maintainer.
+
 ## Never touch real notes
 
 A person's notes are in `~/Library/Application Support/Plop/Notes`. To run the app while working on it, point it somewhere else:

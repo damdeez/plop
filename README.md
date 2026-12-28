@@ -79,7 +79,7 @@ swift format lint --strict -r Sources Tests scripts Package.swift
 
 To try things without touching your own notes, set `PLOP_NOTES_DIR` to another folder.
 
-To put out a new version, change `VERSION` in `scripts/build.sh`, commit and push, then:
+To put out a new version, change `VERSION` in `scripts/build.sh` in a pull request. Once it's merged, from an up-to-date `main`:
 
 ```bash
 ./scripts/package.sh
@@ -89,6 +89,10 @@ gh release create v0.2.0 build/Plop.zip --generate-notes
 ## Contributing
 
 This is a personal project, kept small on purpose. Bug reports and small fixes are welcome, though I may not get to everything. For a new feature, open an issue first.
+
+Changes to `main` go through a pull request. It needs passing tests and the maintainer's approval.
+
+For a security problem, see [SECURITY.md](SECURITY.md).
 
 ## License
 
