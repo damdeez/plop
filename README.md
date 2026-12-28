@@ -13,7 +13,7 @@ A small macOS scratchpad that looks like a code editor and keeps what you type. 
 - **Made for lists.** Return starts the next item, and a click checks it off.
 - **Takes dictation.** The microphone in the title bar starts macOS dictation at the cursor, and stops it again.
 - **Plain text.** Each note is a `.txt` file on your Mac, and your notes are never sent anywhere. Plop only goes online when you check for updates or open a link.
-- **Light and dark.** It follows your Mac's setting.
+- **Light, dark or midnight.** It follows your Mac's setting, or you can pick a theme in Settings: Light, Dark or Midnight, which is nearly black.
 
 Inspired by [Boop](https://github.com/IvanMathy/Boop).
 
@@ -86,7 +86,7 @@ To put out a new version, change `VERSION` in `scripts/build.sh` in a pull reque
 
 ```bash
 ./scripts/package.sh
-gh release create v0.5.1 build/Plop.zip --generate-notes
+gh release create v0.6.0 build/Plop.zip --generate-notes
 ```
 
 `package.sh` signs the app and has Apple notarize it, which takes an Apple Developer account. The top of the script says what it needs.

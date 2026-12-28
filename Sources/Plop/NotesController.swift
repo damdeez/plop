@@ -21,6 +21,7 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
         static let selectionLength = "selectionLength"
         static let fontSize = "fontSize"
         static let staysOnTop = "staysOnTop"
+        static let theme = "theme"
     }
     private static let defaultFontSize: CGFloat = 14
     private let defaults: UserDefaults
@@ -70,10 +71,11 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
         window.titleVisibility = .hidden
         window.isReleasedWhenClosed = false
         window.tabbingMode = .disallowed
-        window.minSize = NSSize(width: 380, height: 280)
+        window.minSize = NSSize(width: 380, height: 312)
         window.contentView = frameView
         window.delegate = self
         window.level = defaults.bool(forKey: Key.staysOnTop) ? .floating : .normal
+        showTheme()
         window.center()
         window.setFrameAutosaveName("Main")
         // The remembered size can be from a version that allowed a smaller window.
@@ -244,6 +246,7 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
         let settings = SettingsView(values: settingsValues)
         settings.onOpensAtLogin = { [weak self] in self?.setOpensAtLogin($0) }
         settings.onStaysOnTop = { [weak self] in self?.setStaysOnTop($0) }
+        settings.onTheme = { [weak self] in self?.setTheme($0) }
         settings.onFontSize = { [weak self] in self?.setFontSize($0) }
         settings.onNoteColor = { [weak self] in self?.changeColor(to: $0) }
         settings.onShowInFinder = { [weak self] in self?.showInFinder() }
@@ -331,6 +334,19 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
         refreshSettings()
     }
 
+    private var theme: ThemeChoice { defaults.string(forKey: Key.theme).flatMap(ThemeChoice.init) ?? .auto }
+
+    private func setTheme(_ theme: ThemeChoice) {
+        defaults.set(theme.rawValue, forKey: Key.theme)
+        showTheme()
+        refreshSettings()
+    }
+
+    private func showTheme() {
+        window.appearance = theme.appearance
+        frameView.isMidnight = theme == .midnight
+    }
+
     @objc func checkForUpdates() {
         guard !isCheckingForUpdates else { return }
         isCheckingForUpdates = true
@@ -382,8 +398,9 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
 
     private var settingsValues: SettingsView.Values {
         .init(
-            opensAtLogin: LoginItem.isEnabled, staysOnTop: window.level == .floating, fontSize: editor.fontSize,
-            noteColor: current.color, isCheckingForUpdates: isCheckingForUpdates)
+            opensAtLogin: LoginItem.isEnabled, staysOnTop: window.level == .floating,
+            theme: theme, fontSize: editor.fontSize, noteColor: current.color,
+            isCheckingForUpdates: isCheckingForUpdates)
     }
 
     /// The values can change from the menus, in System Settings or with the note while the panel is open.

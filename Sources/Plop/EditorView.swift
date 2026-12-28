@@ -12,6 +12,13 @@ final class EditorView: NSView, NSTextViewDelegate, @preconcurrency NSTextStorag
         }
     }
 
+    var isMidnight = false {
+        didSet {
+            textView.backgroundColor = Theme.sheet(isMidnight: isMidnight)
+            scrollView.backgroundColor = Theme.sheet(isMidnight: isMidnight)
+        }
+    }
+
     let textView: CodeTextView
     private let scrollView = NSScrollView()
     private let gutter: GutterView
