@@ -54,6 +54,8 @@ final class FrameView: NSView {
         }
         titleButton.alignment = .left
         titleButton.toolTip = "Show all notes"
+        listButton.wantsLayer = true
+        listButton.layer?.cornerRadius = 6
         showDictationButton()
         dictationButton.isHidden = !Dictation.isAvailable
         style(settingsButton, symbol: "gearshape.fill", label: "Settings")
@@ -74,7 +76,7 @@ final class FrameView: NSView {
         // In full screen the window buttons are gone, so the title moves over.
         let fullScreen = window?.styleMask.contains(.fullScreen) == true
         let left: CGFloat = fullScreen ? 16 : 82
-        let listWidth = ceil(listButton.attributedTitle.size().width) + 6
+        let listWidth = ceil(listButton.attributedTitle.size().width) + 18
         settingsButton.frame = NSRect(x: bounds.width - 24 - 10, y: y, width: 24, height: height)
         dictationButton.frame = settingsButton.frame.offsetBy(dx: -28, dy: 0)
         let icons = dictationButton.isHidden ? settingsButton : dictationButton
@@ -125,10 +127,16 @@ final class FrameView: NSView {
     private func showNoteColor() {
         effectiveAppearance.performAsCurrentDrawingAppearance {
             layer?.backgroundColor = noteColor.nsColor.cgColor
+            listButton.layer?.backgroundColor = noteColor.buttonFill.cgColor
         }
         editor.noteColor = noteColor
         style(titleButton, title, weight: .semibold)
-        style(listButton, "All notes  ⌘B", weight: .regular)
+        style(listButton, "All notes ⌘B", weight: .regular)
+        let title = NSMutableAttributedString(attributedString: listButton.attributedTitle)
+        title.addAttribute(
+            .font, value: Theme.font(size: 12, weight: .semibold),
+            range: (title.string as NSString).range(of: "All notes"))
+        listButton.attributedTitle = title
         for button in [dictationButton, settingsButton] { button.contentTintColor = noteColor.text }
     }
 
@@ -157,6 +165,7 @@ final class FrameView: NSView {
     private func style(_ button: NSButton, _ text: String, weight: NSFont.Weight) {
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineBreakMode = .byTruncatingTail
+        paragraph.alignment = button.alignment
         button.attributedTitle = NSAttributedString(
             string: text,
             attributes: [
