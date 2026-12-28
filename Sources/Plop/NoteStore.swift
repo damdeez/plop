@@ -38,17 +38,17 @@ final class NoteStore {
         sort()
     }
 
-    /// A new, empty note in the least used ink. It gets a file the first time it's saved.
+    /// A new, empty note in the least used color. It gets a file the first time it's saved.
     func makeNote() -> Note {
-        let uses = Dictionary(grouping: notes, by: \.ink).mapValues(\.count)
-        let ink = Ink.allCases.min { uses[$0, default: 0] < uses[$1, default: 0] }!
+        let uses = Dictionary(grouping: notes, by: \.color).mapValues(\.count)
+        let color = NoteColor.allCases.min { uses[$0, default: 0] < uses[$1, default: 0] }!
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd-HHmmss"
         var date = Date.now
         var id: String
         repeat {
-            id = "\(formatter.string(from: date))-\(ink.rawValue).txt"
+            id = "\(formatter.string(from: date))-\(color.rawValue).txt"
             date += 1
         } while FileManager.default.fileExists(atPath: url(for: id).path)
         return Note(id: id, text: "", modified: .now)
@@ -66,15 +66,15 @@ final class NoteStore {
         sort()
     }
 
-    /// Gives a note another ink, which renames its file if it has one.
+    /// Gives a note another color, which renames its file if it has one.
     /// - Returns: The note under its new name.
-    func changeInk(of note: Note, to ink: Ink) throws -> Note {
-        guard note.ink != ink else { return note }
+    func changeColor(of note: Note, to color: NoteColor) throws -> Note {
+        guard note.color != color else { return note }
         var copy = 1
-        var id = ink.noteID(replacingInkIn: note.id)
+        var id = color.noteID(replacingColorIn: note.id)
         while FileManager.default.fileExists(atPath: url(for: id).path) {
             copy += 1
-            id = ink.noteID(replacingInkIn: note.id, copy: copy)
+            id = color.noteID(replacingColorIn: note.id, copy: copy)
         }
         let renamed = Note(id: id, text: note.text, modified: note.modified)
         if let index = notes.firstIndex(where: { $0.id == note.id }) {

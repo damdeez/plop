@@ -9,7 +9,7 @@ enum MainMenu {
 
         let main = NSMenu()
         let menus = [
-            appMenu(), fileMenu(controller), editMenu(), viewMenu(controller), inkMenu(controller), windowMenu,
+            appMenu(), fileMenu(controller), editMenu(), viewMenu(controller), colorMenu(controller), windowMenu,
         ]
         for menu in menus {
             main.addItem(submenu(menu))
@@ -93,14 +93,14 @@ enum MainMenu {
             ])
     }
 
-    private static func inkMenu(_ controller: NotesController) -> NSMenu {
+    private static func colorMenu(_ controller: NotesController) -> NSMenu {
         menu(
-            "Ink",
-            Ink.allCases.map { ink in
-                let item = item(ink.name, #selector(NotesController.changeInk(_:)), target: controller)
-                item.representedObject = ink
+            "Color",
+            NoteColor.allCases.map { color in
+                let item = item(color.name, #selector(NotesController.changeColor(_:)), target: controller)
+                item.representedObject = color
                 item.image = NSImage(size: NSSize(width: 14, height: 14), flipped: false) { rect in
-                    ink.color.setFill()
+                    color.nsColor.setFill()
                     NSBezierPath(ovalIn: rect.insetBy(dx: 1, dy: 1)).fill()
                     return true
                 }

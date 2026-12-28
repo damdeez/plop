@@ -160,7 +160,7 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
         hasUnsavedText = false
         messageTimer?.invalidate()
         messageTimer = nil
-        frameView.ink = note.ink
+        frameView.noteColor = note.color
         editor.show(note.text, selection: selection)
         updateTitle()
         rememberPlace()
@@ -248,18 +248,18 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
         }
     }
 
-    /// Uses the ink in the menu item's `representedObject`.
-    @objc func changeInk(_ item: NSMenuItem) {
-        guard let ink = item.representedObject as? Ink else { return }
+    /// Uses the color in the menu item's `representedObject`.
+    @objc func changeColor(_ item: NSMenuItem) {
+        guard let color = item.representedObject as? NoteColor else { return }
         // The list would still have the old file name.
         closeList()
         guard save() else { return }
         do {
-            current = try store.changeInk(of: current, to: ink)
-            frameView.ink = current.ink
+            current = try store.changeColor(of: current, to: color)
+            frameView.noteColor = current.color
             rememberPlace()
         } catch {
-            showMessage("Ink not changed: \(error.localizedDescription)")
+            showMessage("Color not changed: \(error.localizedDescription)")
         }
     }
 
@@ -285,8 +285,8 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
         switch item.action {
         case #selector(moveToTrash):
             return store.note(id: current.id) != nil || !current.isBlank
-        case #selector(changeInk(_:)):
-            item.state = item.representedObject as? Ink == current.ink ? .on : .off
+        case #selector(changeColor(_:)):
+            item.state = item.representedObject as? NoteColor == current.color ? .on : .off
             return true
         default:
             return true

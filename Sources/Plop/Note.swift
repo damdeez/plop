@@ -1,7 +1,7 @@
 import Foundation
 
 struct Note: Identifiable, Equatable {
-    /// The file name. It ends in the note's ink, so it only changes when the ink does.
+    /// The file name. It ends in the note's color, so it only changes when the color does.
     let id: String
     var text: String
     var modified: Date
@@ -19,7 +19,7 @@ struct Note: Identifiable, Equatable {
         return "New note"
     }
 
-    var ink: Ink { Ink(noteID: id) }
+    var color: NoteColor { NoteColor(noteID: id) }
 
     var lineCount: Int { text.lineStarts.count }
 

@@ -33,23 +33,23 @@ This copy still shares its settings, such as the last open note and the text siz
 | `LoginItem.swift` | The Open at Login setting |
 | `NotesController.swift` | Ties the window to the notes: saving, switching, trashing |
 | `NoteStore.swift` | Reads and writes the files |
-| `Note.swift`, `Ink.swift`, `Lines.swift` | Plain values and text helpers, no AppKit |
-| `FrameView.swift` | The coloured frame and title bar |
+| `Note.swift`, `NoteColor.swift`, `Lines.swift` | Plain values and text helpers, no AppKit |
+| `FrameView.swift` | The colored frame and title bar |
 | `EditorView.swift`, `GutterView.swift` | The text view and its line numbers |
-| `Highlighter.swift` | Which text gets which colour |
+| `Highlighter.swift` | Which text gets which color |
 | `NoteListView.swift` | The ⌘B list |
-| `Theme.swift` | Every colour and font |
+| `Theme.swift` | Every color and font |
 
 ## Rules that aren't obvious from the code
 
 - **Never lose text.** If a save fails, the text stays on screen, the title bar says so, and leaving the note or quitting is held back. Keep that true for anything that changes the current note.
-- **A note's file name is its identity.** It ends in the ink's name, like `2026-12-27-170422-teal.txt`. Changing a note's ink renames its file, and must never replace another one. Renaming an `Ink` case changes the colour of existing notes.
+- **A note's file name is its identity.** It ends in the color's name, like `2026-12-27-170422-teal.txt`. Changing a note's color renames its file, and must never replace another one. Renaming a `NoteColor` case changes the color of existing notes.
 - **The editor uses TextKit 1**, because the gutter needs `NSLayoutManager`. Don't switch it to TextKit 2 without replacing the gutter.
 - **Highlighting runs in `willProcessEditing`**, before AppKit picks fallback fonts. In `didProcessEditing` it makes emoji and other scripts disappear.
-- **Highlighting rules stay within one line**, since only edited lines are coloured again.
+- **Highlighting rules stay within one line**, since only edited lines are colored again.
 - **Typing has to stay fast in long notes.** Anything that runs on each keystroke shouldn't walk through the whole text as Swift characters.
 - **Positions in text are UTF-16 offsets**, as in `NSRange`, not `String` indices.
-- **White text has to be readable on every ink**, at 4.5:1 or better. A test checks this.
+- **White text has to be readable on every note color**, at 4.5:1 or better. A test checks this.
 
 ## Style
 

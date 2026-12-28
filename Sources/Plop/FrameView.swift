@@ -1,28 +1,28 @@
 import AppKit
 
-/// The window's content: a frame in the note's ink, holding the title bar and the sheet.
+/// The window's content: a frame in the note's color, holding the title bar and the sheet.
 final class FrameView: NSView {
     let editor: EditorView
     let titleButton = TitleBarButton()
     let listButton = TitleBarButton()
 
-    var ink = Ink.cobalt {
+    var noteColor = NoteColor.cobalt {
         didSet {
-            guard ink != oldValue || layer?.backgroundColor == nil else { return }
+            guard noteColor != oldValue || layer?.backgroundColor == nil else { return }
             if window?.isVisible == true, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
                 let fade = CABasicAnimation(keyPath: "backgroundColor")
                 fade.fromValue = layer?.presentation()?.backgroundColor ?? layer?.backgroundColor
                 fade.duration = 0.22
-                layer?.add(fade, forKey: "ink")
+                layer?.add(fade, forKey: "noteColor")
             }
-            layer?.backgroundColor = ink.color.cgColor
-            editor.ink = ink
+            layer?.backgroundColor = noteColor.nsColor.cgColor
+            editor.noteColor = noteColor
         }
     }
 
     var title = "" {
         didSet {
-            style(titleButton, title, weight: .semibold, color: Theme.onInk)
+            style(titleButton, title, weight: .semibold, color: Theme.onNoteColor)
             needsLayout = true
         }
     }
@@ -41,8 +41,8 @@ final class FrameView: NSView {
         self.editor = editor
         super.init(frame: .zero)
         wantsLayer = true
-        layer?.backgroundColor = ink.color.cgColor
-        editor.ink = ink
+        layer?.backgroundColor = noteColor.nsColor.cgColor
+        editor.noteColor = noteColor
         for button in [titleButton, listButton] {
             button.isBordered = false
             button.setButtonType(.momentaryChange)
@@ -52,7 +52,7 @@ final class FrameView: NSView {
         }
         titleButton.alignment = .left
         titleButton.toolTip = "Show all notes"
-        style(listButton, "All notes  ⌘B", weight: .regular, color: Theme.onInk)
+        style(listButton, "All notes  ⌘B", weight: .regular, color: Theme.onNoteColor)
         addSubview(editor)
     }
 

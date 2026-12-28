@@ -1,7 +1,7 @@
 import AppKit
 
-/// Colours notes the way a code editor would. Every rule stays within one line,
-/// so an edit only needs its own lines coloured again.
+/// Colors notes the way a code editor would. Every rule stays within one line,
+/// so an edit only needs its own lines colored again.
 enum Highlighter {
     enum Kind { case number, marker, keyword, string, key, comment, heading, done, link }
 

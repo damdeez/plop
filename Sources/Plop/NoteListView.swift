@@ -161,8 +161,8 @@ final class NoteListView: NSView, NSTableViewDataSource, NSTableViewDelegate, NS
     }
 }
 
-/// A strip of the note's ink with its line count, then its title and when it was last edited.
-/// The selected row is filled with the ink.
+/// A strip of the note's color with its line count, then its title and when it was last edited.
+/// The selected row is filled with the color.
 private final class NoteRow: NSTableCellView {
     var isSelected = false { didSet { needsDisplay = true } }
     private let note: Note
@@ -196,7 +196,7 @@ private final class NoteRow: NSTableCellView {
 
     override func draw(_ dirtyRect: NSRect) {
         let stripWidth: CGFloat = 44
-        note.ink.color.setFill()
+        note.color.nsColor.setFill()
         (isSelected ? bounds : NSRect(x: 0, y: 0, width: stripWidth, height: bounds.height)).fill()
 
         let style = NSMutableParagraphStyle()
@@ -220,12 +220,12 @@ private final class NoteRow: NSTableCellView {
             return measured.width
         }
 
-        draw(lines, size: 12, color: isSelected ? Theme.onInk : Theme.onInkQuiet, x: stripWidth - 9)
+        draw(lines, size: 12, color: isSelected ? Theme.onNoteColor : Theme.onNoteColorQuiet, x: stripWidth - 9)
         let dateWidth = draw(
-            edited, size: 11, color: isSelected ? Theme.onInk : Theme.dimText, x: bounds.maxX - 14)
+            edited, size: 11, color: isSelected ? Theme.onNoteColor : Theme.dimText, x: bounds.maxX - 14)
         draw(
             note.title, size: 13, weight: isSelected ? .semibold : .regular,
-            color: isSelected ? Theme.onInk : Theme.text,
+            color: isSelected ? Theme.onNoteColor : Theme.text,
             x: stripWidth + 12, width: max(0, bounds.width - stripWidth - 12 - dateWidth - 28))
     }
 }

@@ -1,4 +1,4 @@
-// Draws the app icon: a dark sheet set into a frame of ink, with a few lines written on it.
+// Draws the app icon: a dark sheet set into a blue frame, with a few lines written on it.
 import AppKit
 
 let rep = NSBitmapImageRep(

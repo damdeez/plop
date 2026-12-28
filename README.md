@@ -1,4 +1,4 @@
-<img src="docs/images/icon.png" width="96" alt="Plop's icon: a dark sheet with coloured lines of text, set in a blue frame">
+<img src="docs/images/icon.png" width="96" alt="Plop's icon: a dark sheet with colored lines of text, set in a blue frame">
 
 # Plop
 
@@ -9,7 +9,7 @@ A small macOS scratchpad that looks like a code editor and keeps what you type. 
 *Made-up notes.*
 
 - **Saves itself.** No save button, no file names. Plop reopens on the note you left, with the cursor where it was.
-- **Every note has its own ink.** It colours the window's frame, so you can tell which note you're in at a glance. Plop picks one of six for a new note, and the **Ink** menu changes it.
+- **Every note has its own color.** It fills the window's frame, so you can tell which note you're in at a glance. Plop picks one of six for a new note, and the **Color** menu changes it.
 - **Plain text.** Each note is a `.txt` file on your Mac. Nothing is sent anywhere.
 - **Light and dark.** It follows your Mac's setting.
 
@@ -51,11 +51,11 @@ This builds the app, puts it in `/Applications` and opens it.
 
 To have Plop open when you log in, choose **Plop > Open at Login**.
 
-<img src="docs/images/all-notes.png" width="680" alt="The list of all notes, each with its ink, line count, title and when it was last edited">
+<img src="docs/images/all-notes.png" width="680" alt="The list of all notes, each with its color, line count, title and when it was last edited">
 
 The number beside each note is how many lines it has.
 
-## What gets coloured
+## What gets colored
 
 Headings (`# `), list markers, `- [ ]` and `- [x]` items, `// comments`, `"strings"`, `` `code` ``, JSON keys, numbers, links, and TODO, FIXME, NOTE and XXX.
 

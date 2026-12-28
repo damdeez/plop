@@ -4,10 +4,10 @@ import AppKit
 final class EditorView: NSView, NSTextViewDelegate, @preconcurrency NSTextStorageDelegate {
     var onChange: (() -> Void)?
 
-    var ink = Ink.cobalt {
+    var noteColor = NoteColor.cobalt {
         didSet {
-            textView.insertionPointColor = ink.caret
-            textView.selectedTextAttributes = [.backgroundColor: ink.selection]
+            textView.insertionPointColor = noteColor.caret
+            textView.selectedTextAttributes = [.backgroundColor: noteColor.selection]
         }
     }
 

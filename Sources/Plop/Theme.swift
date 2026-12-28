@@ -1,15 +1,15 @@
 import AppKit
 
-extension Ink {
-    var color: NSColor { NSColor(hex: hex) }
+extension NoteColor {
+    var nsColor: NSColor { NSColor(hex: hex) }
 
     /// Bright enough to see on the sheet, for the text cursor.
-    var caret: NSColor { .adaptive(light: color, dark: color.blended(withFraction: 0.5, of: .white)!) }
+    var caret: NSColor { .adaptive(light: nsColor, dark: nsColor.blended(withFraction: 0.5, of: .white)!) }
 
     var selection: NSColor {
         .adaptive(
-            light: color.blended(withFraction: 0.76, of: .white)!,
-            dark: color.blended(withFraction: 0.35, of: NSColor(hex: 0x23212B))!)
+            light: nsColor.blended(withFraction: 0.76, of: .white)!,
+            dark: nsColor.blended(withFraction: 0.35, of: NSColor(hex: 0x23212B))!)
     }
 }
 
@@ -20,8 +20,8 @@ enum Theme {
     static let panel = NSColor.adaptive(light: 0xF3F1F7, dark: 0x302D3A)
     static let panelEdge = NSColor.adaptive(light: 0xCBC6D6, dark: 0x4B4659)
 
-    static let onInk = NSColor.white
-    static let onInkQuiet = NSColor.white.withAlphaComponent(0.72)
+    static let onNoteColor = NSColor.white
+    static let onNoteColorQuiet = NSColor.white.withAlphaComponent(0.72)
 
     static func color(for kind: Highlighter.Kind) -> NSColor {
         switch kind {

@@ -1,6 +1,6 @@
 import AppKit
 
-/// Line numbers, drawn straight onto the note's ink. The cursor's line stands out.
+/// Line numbers, drawn straight onto the note's color. The cursor's line stands out.
 final class GutterView: NSView {
     var font = Theme.font(size: 15) { didSet { needsDisplay = true } }
 
@@ -37,9 +37,9 @@ final class GutterView: NSView {
         let visible = textView.visibleRect.offsetBy(dx: -origin.x, dy: -origin.y)
         let glyphs = layoutManager.glyphRange(forBoundingRect: visible, in: container)
         let characters = layoutManager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
-        let quiet: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: Theme.onInkQuiet]
+        let quiet: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: Theme.onNoteColorQuiet]
         let strong: [NSAttributedString.Key: Any] = [
-            .font: Theme.font(size: font.pointSize, weight: .bold), .foregroundColor: Theme.onInk,
+            .font: Theme.font(size: font.pointSize, weight: .bold), .foregroundColor: Theme.onNoteColor,
         ]
         let caret = textView.selectedRange().location
         let caretLine = lineStarts.lastIndex(notAfter: caret)

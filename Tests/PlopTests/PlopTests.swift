@@ -20,7 +20,7 @@ struct NoteStoreTests {
         #expect(reopened.notes.count == 1)
         #expect(reopened.notes.first?.text == text)
         #expect(reopened.notes.first?.title == "Groceries")
-        #expect(reopened.notes.first?.ink == note.ink)
+        #expect(reopened.notes.first?.color == note.color)
     }
 
     @Test func lastEditedNoteComesFirst() throws {
@@ -38,18 +38,18 @@ struct NoteStoreTests {
         #expect(store.notes.map(\.text) == ["first", "second"])
     }
 
-    @Test func newNotesUseEveryInkBeforeRepeating() throws {
+    @Test func newNotesUseEveryColorBeforeRepeating() throws {
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = try NoteStore(directory: directory)
-        for _ in Ink.allCases {
+        for _ in NoteColor.allCases {
             var note = store.makeNote()
             note.text = "x"
             try store.save(note)
         }
-        #expect(Set(store.notes.map(\.ink)).count == Ink.allCases.count)
+        #expect(Set(store.notes.map(\.color)).count == NoteColor.allCases.count)
     }
 
-    @Test func changingTheInkRenamesTheFileAndNothingElse() throws {
+    @Test func changingTheColorRenamesTheFileAndNothingElse() throws {
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = try NoteStore(directory: directory)
         for (id, text) in [("a-teal.txt", "one"), ("a-rust.txt", "two"), ("my.old note.txt", "three")] {
@@ -58,11 +58,11 @@ struct NoteStoreTests {
         try store.reload()
 
         // The name it wants is taken, so it gets a number instead of replacing that note.
-        let renamed = try store.changeInk(of: try #require(store.note(id: "a-teal.txt")), to: .rust)
+        let renamed = try store.changeColor(of: try #require(store.note(id: "a-teal.txt")), to: .rust)
         #expect(renamed.id == "a-2-rust.txt")
-        let other = try store.changeInk(of: try #require(store.note(id: "my.old note.txt")), to: .pine)
+        let other = try store.changeColor(of: try #require(store.note(id: "my.old note.txt")), to: .pine)
         #expect(other.id == "my.old note-pine.txt" || other.id == "my.old note.txt")
-        #expect(other.ink == .pine)
+        #expect(other.color == .pine)
 
         let reopened = try NoteStore(directory: directory)
         #expect(reopened.note(id: "a-2-rust.txt")?.text == "one")
@@ -212,40 +212,40 @@ final class ControllerTests {
         #expect(try NoteStore(directory: directory).notes.map(\.text) == ["precious"])
     }
 
-    @Test func changingTheInkKeepsTextCursorAndUndo() throws {
+    @Test func changingTheColorKeepsTextCursorAndUndo() throws {
         let (controller, frame) = try launch()
         let item = NSMenuItem()
         // Once before the note has a file, and once with text that hasn't been saved yet.
-        for ink in [Ink.violet, .pine] {
-            item.representedObject = ink
-            controller.changeInk(item)
-            #expect(frame.ink == ink)
-            if ink == .violet { type("typed just now", in: frame) }
+        for color in [NoteColor.violet, .pine] {
+            item.representedObject = color
+            controller.changeColor(item)
+            #expect(frame.noteColor == color)
+            if color == .violet { type("typed just now", in: frame) }
         }
         frame.editor.textView.setSelectedRange(NSRange(location: 5, length: 4))
-        item.representedObject = Ink.teal
-        controller.changeInk(item)
+        item.representedObject = NoteColor.teal
+        controller.changeColor(item)
         #expect(frame.editor.textView.selectedRange() == NSRange(location: 5, length: 4))
         #expect(frame.editor.textView.undoManager?.canUndo == true)
         #expect(controller.prepareToQuit())
 
         let second = try launch()
-        #expect(second.frame.ink == .teal)
+        #expect(second.frame.noteColor == .teal)
         #expect(second.frame.editor.textView.string == "typed just now")
         #expect(second.frame.editor.textView.selectedRange() == NSRange(location: 5, length: 4))
         #expect(try NoteStore(directory: directory).notes.count == 1)
     }
 
-    @Test func theInkMenuTicksTheNotesInk() throws {
+    @Test func theColorMenuTicksTheNotesColor() throws {
         let (controller, frame) = try launch()
         let menu = MainMenu.make(for: controller)
-        let items = try #require(menu.items.compactMap(\.submenu).first { $0.title == "Ink" }).items
-        #expect(items.count == Ink.allCases.count)
+        let items = try #require(menu.items.compactMap(\.submenu).first { $0.title == "Color" }).items
+        #expect(items.count == NoteColor.allCases.count)
         for chosen in items {
-            controller.changeInk(chosen)
+            controller.changeColor(chosen)
             #expect(items.allSatisfy(controller.validateMenuItem))
             #expect(items.filter { $0.state == .on } == [chosen])
-            #expect(chosen.title == frame.ink.name)
+            #expect(chosen.title == frame.noteColor.name)
         }
     }
 
@@ -325,8 +325,8 @@ struct TextTests {
         #expect(title(String(repeating: "x", count: 500)).count == 120)
     }
 
-    @Test(arguments: Ink.allCases) func whiteTextIsReadableOnInk(ink: Ink) {
-        #expect(contrast(ink.hex, 0xFFFFFF) >= 4.5)
+    @Test(arguments: NoteColor.allCases) func whiteTextIsReadableOnEveryColor(color: NoteColor) {
+        #expect(contrast(color.hex, 0xFFFFFF) >= 4.5)
     }
 
     private func contrast(_ a: Int, _ b: Int) -> Double {
