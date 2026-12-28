@@ -33,6 +33,7 @@ This copy still shares its settings, such as the last open note and the text siz
 | `AppDelegate.swift` | Launching and quitting |
 | `MainMenu.swift` | Menus and shortcuts |
 | `LoginItem.swift` | Opening at login |
+| `Dictation.swift` | Starting and stopping macOS dictation |
 | `NotesController.swift` | Ties the window to the notes: saving, switching, trashing |
 | `NoteStore.swift` | Reads and writes the files |
 | `Note.swift`, `NoteColor.swift`, `Lines.swift` | Plain values and text helpers, no AppKit |

@@ -145,7 +145,7 @@ struct WindowTests {
         frame.title = "A note"
         window.layoutIfNeeded()
         let root = try #require(frame.superview)
-        for button in [frame.titleButton, frame.listButton, frame.settingsButton] {
+        for button in [frame.titleButton, frame.listButton, frame.dictationButton, frame.settingsButton] {
             let point = root.convert(NSPoint(x: button.bounds.midX, y: button.bounds.midY), from: button)
             #expect(root.hitTest(root.superview?.convert(point, from: root) ?? point) === button)
         }
@@ -381,6 +381,54 @@ final class ControllerTests {
         #expect(frame.panel == nil)
         #expect(controller.window.firstResponder === frame.editor.textView)
         #expect(frame.editor.textView.string == "text")
+    }
+
+    @Test func theDictationButtonFollowsMacOS() throws {
+        let (controller, frame) = try launch()
+        #expect(Dictation.isAvailable)
+        #expect(!frame.dictationButton.isHidden)
+        var presses = 0
+        controller.dictation.toggle = {
+            #expect(controller.window.firstResponder === frame.editor.textView)
+            presses += 1
+        }
+        controller.toggleSettings()
+        press(frame.dictationButton)
+        #expect(presses == 1)
+        #expect(frame.panel == nil)
+
+        NotificationCenter.default.post(name: Dictation.didStart, object: nil)
+        #expect(frame.dictationButton.toolTip == "Stop dictation")
+        #expect(frame.dictationButton.image?.accessibilityDescription == "Stop dictation")
+        press(frame.dictationButton)
+        #expect(presses == 2)
+        NotificationCenter.default.post(name: Dictation.didEnd, object: nil)
+        #expect(frame.dictationButton.toolTip == "Start dictation")
+    }
+
+    /// Without the check first, macOS starts dictation again instead of stopping it.
+    @Test func dictationChecksTheMenuItemBeforeChoosingIt() throws {
+        final class Target: NSObject, NSMenuItemValidation {
+            var calls: [String] = []
+            func validateMenuItem(_ item: NSMenuItem) -> Bool {
+                calls.append("check")
+                return true
+            }
+            @objc func startDictation(_ sender: Any?) { calls.append(sender is NSMenuItem ? "choose" : "no item") }
+        }
+        let target = Target()
+        let menu = NSMenu(title: "Test")
+        menu.addItem(withTitle: "Start Dictation…", action: Dictation.command, keyEquivalent: "").target = target
+        let main = NSMenu()
+        main.addItem(withTitle: "Test", action: nil, keyEquivalent: "").submenu = menu
+        let previous = NSApp.mainMenu
+        defer { NSApp.mainMenu = previous }
+        NSApp.mainMenu = main
+        target.calls = []
+        Dictation.chooseMenuItem()
+        #expect(target.calls.first == "check")
+        #expect(target.calls.last == "choose")
+        #expect(target.calls.filter { $0 == "choose" }.count == 1)
     }
 
     @Test func settingsFitInTheSmallestWindow() throws {
