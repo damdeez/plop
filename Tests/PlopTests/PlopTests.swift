@@ -132,6 +132,7 @@ struct WindowTests {
     /// Coloring the line again after an edit mustn't take the cursor to the end of it.
     @Test(arguments: ["one two three", "- one two three", "# one two three\nnext"])
     func theCursorStaysWhereTheEditWas(text: String) throws {
+        _ = NSApplication.shared
         let editor = EditorView(fontSize: 14)
         let textView = editor.textView
         let window = NSWindow(
