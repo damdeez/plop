@@ -21,6 +21,14 @@ final class FrameView: NSView {
         }
     }
 
+    /// Only changes the sheet. The window has to be in dark mode for the text on it to be readable.
+    var isMidnight = false {
+        didSet {
+            editor.isMidnight = isMidnight
+            showNoteColor()
+        }
+    }
+
     var title = "" {
         didSet {
             style(titleButton, title, weight: .semibold)
@@ -126,7 +134,7 @@ final class FrameView: NSView {
 
     private func showNoteColor() {
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            layer?.backgroundColor = noteColor.nsColor.cgColor
+            layer?.backgroundColor = noteColor.frame(isMidnight: isMidnight).cgColor
             listButton.layer?.backgroundColor = noteColor.buttonFill.cgColor
         }
         editor.noteColor = noteColor

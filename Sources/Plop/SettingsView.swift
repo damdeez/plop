@@ -5,6 +5,7 @@ final class SettingsView: PanelView {
     struct Values: Equatable {
         var opensAtLogin: Bool
         var staysOnTop: Bool
+        var isMidnight: Bool
         var fontSize: CGFloat
         var noteColor: NoteColor
         var isCheckingForUpdates: Bool
@@ -12,6 +13,7 @@ final class SettingsView: PanelView {
 
     var onOpensAtLogin: ((Bool) -> Void)?
     var onStaysOnTop: ((Bool) -> Void)?
+    var onMidnight: ((Bool) -> Void)?
     var onFontSize: ((CGFloat) -> Void)?
     var onNoteColor: ((NoteColor) -> Void)?
     var onShowInFinder: (() -> Void)?
@@ -21,6 +23,7 @@ final class SettingsView: PanelView {
 
     let loginSwitch = NSSwitch()
     let onTopSwitch = NSSwitch()
+    let midnightSwitch = NSSwitch()
     let fontSizeStepper = NSStepper()
     let swatches = NoteColor.allCases.map { SwatchButton(noteColor: $0) }
     let updateButton = NSButton(title: "Check for Updates", target: nil, action: #selector(checkForUpdates))
@@ -39,6 +42,7 @@ final class SettingsView: PanelView {
         grid = NSGridView(views: [
             [Self.label("Open at login"), loginSwitch],
             [Self.label("Keep on top"), onTopSwitch],
+            [Self.label("Midnight theme"), midnightSwitch],
             [Self.label("Text size"), fontSizeRow],
             [Self.label("This note's color"), colorRow],
             [Self.label("Notes folder"), finderButton],
@@ -55,6 +59,12 @@ final class SettingsView: PanelView {
         onTopSwitch.target = self
         onTopSwitch.action = #selector(onTopSwitched)
         onTopSwitch.setAccessibilityLabel("Keep on top")
+
+        midnightSwitch.controlSize = .small
+        midnightSwitch.target = self
+        midnightSwitch.action = #selector(midnightSwitched)
+        midnightSwitch.toolTip = "A near-black editor, in light mode too"
+        midnightSwitch.setAccessibilityLabel("Midnight theme")
 
         fontSizeLabel.font = Theme.font(size: 13)
         fontSizeLabel.textColor = Theme.dimText
@@ -109,10 +119,14 @@ final class SettingsView: PanelView {
     private func showValues() {
         loginSwitch.state = values.opensAtLogin ? .on : .off
         onTopSwitch.state = values.staysOnTop ? .on : .off
+        midnightSwitch.state = values.isMidnight ? .on : .off
         updateButton.isEnabled = !values.isCheckingForUpdates
         fontSizeLabel.stringValue = "\(Int(values.fontSize)) pt"
         fontSizeStepper.doubleValue = values.fontSize
-        for swatch in swatches { swatch.isChosen = swatch.noteColor == values.noteColor }
+        for swatch in swatches {
+            swatch.isChosen = swatch.noteColor == values.noteColor
+            swatch.isMidnight = values.isMidnight
+        }
     }
 
     private static func label(_ text: String) -> NSTextField {
@@ -124,6 +138,7 @@ final class SettingsView: PanelView {
 
     @objc private func loginSwitched() { onOpensAtLogin?(loginSwitch.state == .on) }
     @objc private func onTopSwitched() { onStaysOnTop?(onTopSwitch.state == .on) }
+    @objc private func midnightSwitched() { onMidnight?(midnightSwitch.state == .on) }
     @objc private func fontSizeStepped() { onFontSize?(fontSizeStepper.doubleValue) }
     @objc private func swatchPressed(_ swatch: SwatchButton) { onNoteColor?(swatch.noteColor) }
     @objc private func showInFinder() { onShowInFinder?() }
@@ -139,6 +154,8 @@ final class SwatchButton: NSButton {
             setAccessibilityValue(isChosen ? 1 : 0)
         }
     }
+
+    var isMidnight = false { didSet { needsDisplay = true } }
 
     init(noteColor: NoteColor) {
         self.noteColor = noteColor
@@ -156,7 +173,7 @@ final class SwatchButton: NSButton {
     override var intrinsicContentSize: NSSize { NSSize(width: 22, height: 22) }
 
     override func draw(_ dirtyRect: NSRect) {
-        noteColor.nsColor.setFill()
+        noteColor.frame(isMidnight: isMidnight).setFill()
         NSBezierPath(ovalIn: bounds.insetBy(dx: 4, dy: 4)).fill()
         // Nearly the same color as the panel, so it needs an edge.
         if noteColor == .editor {

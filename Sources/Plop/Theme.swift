@@ -3,6 +3,9 @@ import AppKit
 extension NoteColor {
     var nsColor: NSColor { .adaptive(light: lightHex, dark: darkHex) }
 
+    /// Fills the frame. The editor's color goes along with the sheet.
+    func frame(isMidnight: Bool) -> NSColor { self == .editor ? Theme.sheet(isMidnight: isMidnight) : nsColor }
+
     /// Text on the color.
     var text: NSColor { self == .editor ? Theme.text : .white }
     var quietText: NSColor { self == .editor ? Theme.dimText : .white.withAlphaComponent(0.72) }
@@ -31,10 +34,14 @@ extension NoteColor {
 
 enum Theme {
     static let sheet = NoteColor.editor.nsColor
+    /// The sheet in the Midnight theme. Everything else in it is the same as in dark mode.
+    static let midnightSheet = NSColor(hex: 0x121116)
     static let text = NSColor.adaptive(light: 0x27242F, dark: 0xE9E6F0)
     static let dimText = NSColor.adaptive(light: 0x6C6778, dark: 0x9C96AB)
     static let panel = NSColor.adaptive(light: 0xF3F1F7, dark: 0x302D3A)
     static let panelEdge = NSColor.adaptive(light: 0xCBC6D6, dark: 0x4B4659)
+
+    static func sheet(isMidnight: Bool) -> NSColor { isMidnight ? midnightSheet : sheet }
 
     static func color(for kind: Highlighter.Kind) -> NSColor {
         switch kind {

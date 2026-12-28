@@ -528,6 +528,45 @@ final class ControllerTests {
         #expect(frame.bounds.contains(panel.frame))
     }
 
+    /// On a Mac in light mode, so that it has to stay dark by itself.
+    @Test func midnightIsDarkBehindEveryColorAndRemembered() throws {
+        func isDark(_ view: NSView) -> Bool {
+            view.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        }
+        let mac = NSApp.appearance
+        defer { NSApp.appearance = mac }
+        NSApp.appearance = NSAppearance(named: .aqua)
+
+        let (controller, frame) = try launch()
+        #expect(!isDark(frame.editor.textView))
+        #expect(frame.editor.textView.backgroundColor == Theme.sheet)
+        controller.toggleSettings()
+        let settings = try #require(frame.panel as? SettingsView)
+        #expect(settings.midnightSwitch.state == .off)
+        settings.midnightSwitch.state = .on
+        press(settings.midnightSwitch)
+        #expect(isDark(settings))
+        for color in NoteColor.allCases {
+            controller.changeColor(to: color)
+            #expect(isDark(frame.editor.textView))
+            #expect(frame.editor.textView.backgroundColor == Theme.midnightSheet)
+            let expected = color == .editor ? Theme.midnightSheet : color.nsColor
+            #expect(frame.layer?.backgroundColor == expected.cgColor)
+        }
+
+        let second = try launch()
+        #expect(isDark(second.frame.editor.textView))
+        #expect(second.frame.editor.textView.backgroundColor == Theme.midnightSheet)
+        second.controller.toggleSettings()
+        let reopened = try #require(second.frame.panel as? SettingsView)
+        #expect(reopened.midnightSwitch.state == .on)
+        reopened.midnightSwitch.state = .off
+        press(reopened.midnightSwitch)
+        #expect(!isDark(second.frame.editor.textView))
+        #expect(second.frame.editor.textView.backgroundColor == Theme.sheet)
+        #expect(try launch().frame.editor.textView.backgroundColor == Theme.sheet)
+    }
+
     @Test func changesMadeOutsideTheAppShowUp() throws {
         let (controller, frame) = try launch()
         type("before", in: frame)
@@ -631,16 +670,7 @@ struct TextTests {
 
     @Test(arguments: NoteColor.allCases, [NSAppearance.Name.aqua, .darkAqua])
     func textIsReadableOnEveryColor(color: NoteColor, appearance: NSAppearance.Name) throws {
-        func hex(_ color: NSColor) throws -> Int {
-            var resolved: NSColor?
-            NSAppearance(named: appearance)?.performAsCurrentDrawingAppearance {
-                resolved = color.usingColorSpace(.sRGB)
-            }
-            let rgb = try #require(resolved)
-            return [rgb.redComponent, rgb.greenComponent, rgb.blueComponent].reduce(0) {
-                $0 << 8 | Int(($1 * 255).rounded())
-            }
-        }
+        func hex(_ color: NSColor) throws -> Int { try self.hex(color, in: appearance) }
         for background in [color.nsColor, color.rowSelection] {
             #expect(contrast(try hex(background), try hex(color.text)) >= 4.5)
         }
@@ -654,12 +684,32 @@ struct TextTests {
         #expect(contrast(try hex(Theme.sheet), try hex(color.caret)) >= 3)
     }
 
+    @Test func textIsReadableInMidnight() throws {
+        func hex(_ color: NSColor) throws -> Int { try self.hex(color, in: .darkAqua) }
+        let sheet = try hex(Theme.midnightSheet)
+        for color in [Theme.text, Theme.dimText] + Highlighter.Kind.allCases.map(Theme.color) {
+            #expect(contrast(sheet, try hex(color)) >= 4.5)
+        }
+        for color in NoteColor.allCases { #expect(contrast(sheet, try hex(color.caret)) >= 3) }
+    }
+
     /// Colors are part of file names, so notes from before the editor color have to keep theirs.
     @Test func filesWithoutAColorKeepTheOneTheyHad() {
         let ids = ["todo.txt", "my.old note.txt", "ideas.txt", "a.txt", "b.txt", "c.txt", "d.txt"]
         #expect(
             ids.map { NoteColor(noteID: $0).rawValue } == ["pine", "teal", "rust", "violet", "rust", "teal", "cobalt"])
         #expect(NoteColor(noteID: "2026-12-27-170422-editor.txt") == .editor)
+    }
+
+    private func hex(_ color: NSColor, in appearance: NSAppearance.Name) throws -> Int {
+        var resolved: NSColor?
+        NSAppearance(named: appearance)?.performAsCurrentDrawingAppearance {
+            resolved = color.usingColorSpace(.sRGB)
+        }
+        let rgb = try #require(resolved)
+        return [rgb.redComponent, rgb.greenComponent, rgb.blueComponent].reduce(0) {
+            $0 << 8 | Int(($1 * 255).rounded())
+        }
     }
 
     private func contrast(_ a: Int, _ b: Int) -> Double {
