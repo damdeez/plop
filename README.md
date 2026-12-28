@@ -10,7 +10,8 @@ A small macOS scratchpad that looks like a code editor and keeps what you type. 
 
 - **Saves itself.** No save button, no file names. Plop reopens on the note you left, with the cursor where it was.
 - **Every note has its own color.** It fills the window's frame, so you can tell which note you're in at a glance. Plop picks one of six for a new note, and you can change it in Settings.
-- **Plain text.** Each note is a `.txt` file on your Mac. Nothing is sent anywhere.
+- **Made for lists.** Return starts the next item, and a click checks it off.
+- **Plain text.** Each note is a `.txt` file on your Mac, and your notes are never sent anywhere. Plop only goes online when you check for updates or open a link.
 - **Light and dark.** It follows your Mac's setting.
 
 Inspired by [Boop](https://github.com/IvanMathy/Boop).
@@ -22,6 +23,12 @@ Needs macOS 14 or later, on Apple silicon or Intel.
 1. Download `Plop.zip` from the [latest release](https://github.com/damdeez/plop/releases/latest).
 2. Open the zip and drag Plop to your Applications folder.
 3. Open Plop. It's notarized by Apple, so macOS only asks whether you want to open something from the internet.
+
+Or with [Homebrew](https://brew.sh):
+
+```bash
+brew install --cask damdeez/tap/plop
+```
 
 Notes stay on the Mac they were written on. They don't sync.
 
@@ -43,6 +50,8 @@ This builds the app, puts it in `/Applications` and opens it.
 | ⌘B | All notes: type to search, ↑ ↓ to move, Return to open |
 | ⇧⌘⌫ | Move the note to the Trash |
 | ⌘F | Find in the note |
+| ⇧⌘U | Check or uncheck the item, same as clicking its box |
+| ⌘-click | Open a link |
 | ⌘+ ⌘- ⌘0 | Text size |
 | ⇧⌘R | Show the note in Finder |
 | ⌘, | Settings |
@@ -76,10 +85,12 @@ To put out a new version, change `VERSION` in `scripts/build.sh` in a pull reque
 
 ```bash
 ./scripts/package.sh
-gh release create v0.2.1 build/Plop.zip --generate-notes
+gh release create v0.3.0 build/Plop.zip --generate-notes
 ```
 
 `package.sh` signs the app and has Apple notarize it, which takes an Apple Developer account. The top of the script says what it needs.
+
+Then put the new version and the zip's checksum (`shasum -a 256 build/Plop.zip`) in the [Homebrew tap](https://github.com/damdeez/homebrew-tap/blob/main/Casks/plop.rb).
 
 ## Contributing
 

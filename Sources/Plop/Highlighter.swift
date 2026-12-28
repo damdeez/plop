@@ -15,8 +15,8 @@ enum Highlighter {
         // Not the // in a web address, which has no space before it.
         (.comment, regex(#"(?:^|(?<=[ \t]))//.*$"#)),
         (.heading, regex(#"^#+[ \t].*$"#)),
-        (.done, regex(#"^[ \t]*[-*+][ \t]+\[[xX]\].*$"#)),
-        (.link, regex(#"\bhttps?://[^\s<>"]+"#)),
+        (.done, regex(#"^[ \t]*(?:[-*+•]|\d+[.)])[ \t]+\[[xX]\].*$"#)),
+        (.link, regex(WebLink.pattern)),
     ]
 
     static func spans(in text: String, range: NSRange) -> [(kind: Kind, range: NSRange)] {

@@ -11,7 +11,7 @@ final class EditorView: NSView, NSTextViewDelegate, @preconcurrency NSTextStorag
         }
     }
 
-    let textView: NSTextView
+    let textView: CodeTextView
     private let scrollView = NSScrollView()
     private let gutter: GutterView
     private let storage = NSTextStorage()
@@ -154,27 +154,6 @@ final class EditorView: NSView, NSTextViewDelegate, @preconcurrency NSTextStorag
     }
 
     @objc private func redrawGutter() { gutter.needsDisplay = true }
-}
-
-private final class CodeTextView: NSTextView {
-    override func draw(_ dirtyRect: NSRect) {
-        super.draw(dirtyRect)
-        guard string.isEmpty, let font else { return }
-        let origin = textContainerOrigin
-        ("Start typing. It saves itself." as NSString).draw(
-            at: NSPoint(x: origin.x + (textContainer?.lineFragmentPadding ?? 0), y: origin.y),
-            withAttributes: [.font: font, .foregroundColor: Theme.dimText])
-    }
-
-    /// Keeps the indentation of the current line.
-    override func insertNewline(_ sender: Any?) {
-        let text = string as NSString
-        let caret = selectedRange().location
-        let line = text.lineRange(for: NSRange(location: caret, length: 0))
-        let beforeCaret = text.substring(with: NSRange(location: line.location, length: caret - line.location))
-        let indent = String(beforeCaret.prefix { $0 == " " || $0 == "\t" })
-        insertText("\n" + indent, replacementRange: selectedRange())
-    }
 }
 
 extension NSTextView {

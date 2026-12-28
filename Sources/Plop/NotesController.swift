@@ -20,9 +20,11 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
         static let selectionStart = "selectionStart"
         static let selectionLength = "selectionLength"
         static let fontSize = "fontSize"
+        static let staysOnTop = "staysOnTop"
     }
     private static let defaultFontSize: CGFloat = 14
     private let defaults: UserDefaults
+    private var isCheckingForUpdates = false
 
     init(store: NoteStore, defaults: UserDefaults = .standard) {
         self.store = store
@@ -64,11 +66,16 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
         window.titleVisibility = .hidden
         window.isReleasedWhenClosed = false
         window.tabbingMode = .disallowed
-        window.minSize = NSSize(width: 380, height: 240)
+        window.minSize = NSSize(width: 380, height: 280)
         window.contentView = frameView
         window.delegate = self
+        window.level = defaults.bool(forKey: Key.staysOnTop) ? .floating : .normal
         window.center()
         window.setFrameAutosaveName("Main")
+        // The remembered size can be from a version that allowed a smaller window.
+        if window.frame.height < window.minSize.height {
+            window.setContentSize(NSSize(width: window.frame.width, height: window.minSize.height))
+        }
     }
 
     func showWindow() {
@@ -232,9 +239,11 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
         showWindow()
         let settings = SettingsView(values: settingsValues)
         settings.onOpensAtLogin = { [weak self] in self?.setOpensAtLogin($0) }
+        settings.onStaysOnTop = { [weak self] in self?.setStaysOnTop($0) }
         settings.onFontSize = { [weak self] in self?.setFontSize($0) }
         settings.onNoteColor = { [weak self] in self?.changeColor(to: $0) }
         settings.onShowInFinder = { [weak self] in self?.showInFinder() }
+        settings.onCheckForUpdates = { [weak self] in self?.checkForUpdates() }
         openPanel(settings)
     }
 
@@ -303,6 +312,49 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
         refreshSettings()
     }
 
+    @objc func toggleStaysOnTop() { setStaysOnTop(window.level == .normal) }
+
+    private func setStaysOnTop(_ staysOnTop: Bool) {
+        window.level = staysOnTop ? .floating : .normal
+        defaults.set(staysOnTop, forKey: Key.staysOnTop)
+        refreshSettings()
+    }
+
+    @objc func checkForUpdates() {
+        guard !isCheckingForUpdates else { return }
+        isCheckingForUpdates = true
+        refreshSettings()
+        Task {
+            let result: Result<Updates.Result, any Error>
+            do { result = .success(try await Updates.check()) } catch { result = .failure(error) }
+            isCheckingForUpdates = false
+            refreshSettings()
+            await showUpdate(result)
+        }
+    }
+
+    private func showUpdate(_ result: Result<Updates.Result, any Error>) async {
+        let alert = NSAlert()
+        switch result {
+        case .success(.upToDate):
+            alert.messageText = "Plop is up to date"
+            alert.informativeText = "You have version \(Updates.currentVersion)."
+        case .success(.available(let version)):
+            alert.messageText = "Plop \(version) is available"
+            alert.informativeText = "You have version \(Updates.currentVersion)."
+            alert.addButton(withTitle: "Open Download Page")
+            alert.addButton(withTitle: "Not Now")
+        case .failure(let error):
+            alert.messageText = "Plop couldn't check for updates"
+            alert.informativeText = error.localizedDescription
+        }
+        window.makeKeyAndOrderFront(nil)
+        let response = await alert.beginSheetModal(for: window)
+        if case .success(.available) = result, response == .alertFirstButtonReturn {
+            NSWorkspace.shared.open(Updates.page)
+        }
+    }
+
     private func setOpensAtLogin(_ opensAtLogin: Bool) {
         do {
             try LoginItem.setEnabled(opensAtLogin)
@@ -318,14 +370,26 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
     }
 
     private var settingsValues: SettingsView.Values {
-        .init(opensAtLogin: LoginItem.isEnabled, fontSize: editor.fontSize, noteColor: current.color)
+        .init(
+            opensAtLogin: LoginItem.isEnabled, staysOnTop: window.level == .floating, fontSize: editor.fontSize,
+            noteColor: current.color, isCheckingForUpdates: isCheckingForUpdates)
     }
 
     /// The values can change from the menus, in System Settings or with the note while the panel is open.
     func refreshSettings() { (frameView.panel as? SettingsView)?.values = settingsValues }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
-        item.action == #selector(moveToTrash) ? store.note(id: current.id) != nil || !current.isBlank : true
+        switch item.action {
+        case #selector(moveToTrash):
+            return store.note(id: current.id) != nil || !current.isBlank
+        case #selector(toggleStaysOnTop):
+            item.state = window.level == .floating ? .on : .off
+            return true
+        case #selector(checkForUpdates):
+            return !isCheckingForUpdates
+        default:
+            return true
+        }
     }
 
     // MARK: Window

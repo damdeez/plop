@@ -4,7 +4,7 @@ import AppKit
 @MainActor
 enum MainMenu {
     static func make(for controller: NotesController) -> NSMenu {
-        let windowMenu = windowMenu()
+        let windowMenu = windowMenu(controller)
         NSApp.windowsMenu = windowMenu
 
         let main = NSMenu()
@@ -19,6 +19,7 @@ enum MainMenu {
             "Plop",
             [
                 item("About Plop", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
+                item("Check for Updates…", #selector(NotesController.checkForUpdates), target: controller),
                 .separator(),
                 item("Settings…", #selector(NotesController.toggleSettings), ",", target: controller),
                 .separator(),
@@ -71,6 +72,9 @@ enum MainMenu {
                 item("Paste", #selector(NSText.paste(_:)), "v"),
                 item("Select All", #selector(NSText.selectAll(_:)), "a"),
                 .separator(),
+                // The shortcut Apple's Notes uses. Goes to the text view, which knows if there's a checkbox.
+                item("Check or Uncheck", #selector(CodeTextView.toggleCheckboxes), "u", [.command, .shift]),
+                .separator(),
                 submenu(find),
             ])
     }
@@ -90,12 +94,14 @@ enum MainMenu {
             ])
     }
 
-    private static func windowMenu() -> NSMenu {
+    private static func windowMenu(_ controller: NotesController) -> NSMenu {
         menu(
             "Window",
             [
                 item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
                 item("Zoom", #selector(NSWindow.performZoom(_:))),
+                .separator(),
+                item("Keep on Top", #selector(NotesController.toggleStaysOnTop), target: controller),
             ])
     }
 
