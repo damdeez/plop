@@ -17,14 +17,13 @@ final class FrameView: NSView {
                 fade.duration = 0.22
                 layer?.add(fade, forKey: "noteColor")
             }
-            layer?.backgroundColor = noteColor.nsColor.cgColor
-            editor.noteColor = noteColor
+            showNoteColor()
         }
     }
 
     var title = "" {
         didSet {
-            style(titleButton, title, weight: .semibold, color: Theme.onNoteColor)
+            style(titleButton, title, weight: .semibold)
             needsLayout = true
         }
     }
@@ -37,6 +36,7 @@ final class FrameView: NSView {
             oldValue?.removeFromSuperview()
             if let panel { addSubview(panel) }
             needsLayout = true
+            if let window, window.isKeyWindow { showPanelCursor(at: window.mouseLocationOutsideOfEventStream) }
         }
     }
     var onClickOutsidePanel: (() -> Void)?
@@ -45,8 +45,6 @@ final class FrameView: NSView {
         self.editor = editor
         super.init(frame: .zero)
         wantsLayer = true
-        layer?.backgroundColor = noteColor.nsColor.cgColor
-        editor.noteColor = noteColor
         for button in [titleButton, listButton, dictationButton, settingsButton] {
             button.isBordered = false
             button.setButtonType(.momentaryChange)
@@ -56,10 +54,10 @@ final class FrameView: NSView {
         }
         titleButton.alignment = .left
         titleButton.toolTip = "Show all notes"
-        style(listButton, "All notes  ⌘B", weight: .regular, color: Theme.onNoteColor)
         showDictationButton()
         dictationButton.isHidden = !Dictation.isAvailable
         style(settingsButton, symbol: "gearshape.fill", label: "Settings")
+        showNoteColor()
         addSubview(editor)
     }
 
@@ -102,8 +100,42 @@ final class FrameView: NSView {
         return hit
     }
 
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        guard trackingAreas.isEmpty else { return }
+        addTrackingArea(
+            NSTrackingArea(rect: .zero, options: [.mouseMoved, .activeInKeyWindow, .inVisibleRect], owner: self))
+    }
+
+    override func mouseMoved(with event: NSEvent) { showPanelCursor(at: event.locationInWindow) }
+
+    /// While a panel is open, everything has the arrow except a field to type in, which shows its own cursor.
+    private func showPanelCursor(at windowPoint: NSPoint) {
+        guard panel != nil, let hit = superview?.hitTest(windowPoint) else { return }
+        for view in sequence(first: hit, next: \.superview).prefix(while: { $0 !== self }) {
+            if (view as? NSTextField)?.isEditable == true { return }
+        }
+        NSCursor.arrow.set()
+    }
+
     override func mouseDown(with event: NSEvent) {
         if panel != nil { onClickOutsidePanel?() } else { super.mouseDown(with: event) }
+    }
+
+    private func showNoteColor() {
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            layer?.backgroundColor = noteColor.nsColor.cgColor
+        }
+        editor.noteColor = noteColor
+        style(titleButton, title, weight: .semibold)
+        style(listButton, "All notes  ⌘B", weight: .regular)
+        for button in [dictationButton, settingsButton] { button.contentTintColor = noteColor.text }
+    }
+
+    /// A layer's color doesn't follow light and dark mode by itself.
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        showNoteColor()
     }
 
     private func showDictationButton() {
@@ -118,17 +150,18 @@ final class FrameView: NSView {
         let image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
         button.image = image?.withSymbolConfiguration(.init(pointSize: 13, weight: .regular))
         button.imagePosition = .imageOnly
-        button.contentTintColor = Theme.onNoteColor
+        button.contentTintColor = noteColor.text
         button.toolTip = label
     }
 
-    private func style(_ button: NSButton, _ text: String, weight: NSFont.Weight, color: NSColor) {
+    private func style(_ button: NSButton, _ text: String, weight: NSFont.Weight) {
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineBreakMode = .byTruncatingTail
         button.attributedTitle = NSAttributedString(
             string: text,
             attributes: [
-                .font: Theme.font(size: 12, weight: weight), .foregroundColor: color, .paragraphStyle: paragraph,
+                .font: Theme.font(size: 12, weight: weight), .foregroundColor: noteColor.text,
+                .paragraphStyle: paragraph,
             ])
     }
 }

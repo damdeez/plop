@@ -4,6 +4,8 @@ import AppKit
 final class GutterView: NSView {
     var font = Theme.font(size: 15) { didSet { needsDisplay = true } }
 
+    var noteColor = NoteColor.cobalt { didSet { needsDisplay = true } }
+
     private unowned let textView: NSTextView
     /// Where each line starts, as UTF-16 offsets.
     private var lineStarts = [0]
@@ -37,9 +39,9 @@ final class GutterView: NSView {
         let visible = textView.visibleRect.offsetBy(dx: -origin.x, dy: -origin.y)
         let glyphs = layoutManager.glyphRange(forBoundingRect: visible, in: container)
         let characters = layoutManager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
-        let quiet: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: Theme.onNoteColorQuiet]
+        let quiet: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: noteColor.quietText]
         let strong: [NSAttributedString.Key: Any] = [
-            .font: Theme.font(size: font.pointSize, weight: .bold), .foregroundColor: Theme.onNoteColor,
+            .font: Theme.font(size: font.pointSize, weight: .bold), .foregroundColor: noteColor.text,
         ]
         let caret = textView.selectedRange().location
         let caretLine = lineStarts.lastIndex(notAfter: caret)

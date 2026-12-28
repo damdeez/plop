@@ -41,12 +41,12 @@ struct NoteStoreTests {
     @Test func newNotesUseEveryColorBeforeRepeating() throws {
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = try NoteStore(directory: directory)
-        for _ in NoteColor.allCases {
+        for _ in NoteColor.automatic {
             var note = store.makeNote()
             note.text = "x"
             try store.save(note)
         }
-        #expect(Set(store.notes.map(\.color)).count == NoteColor.allCases.count)
+        #expect(Set(store.notes.map(\.color)) == Set(NoteColor.automatic))
     }
 
     @Test func changingTheColorRenamesTheFileAndNothingElse() throws {
@@ -431,6 +431,54 @@ final class ControllerTests {
         #expect(target.calls.filter { $0 == "choose" }.count == 1)
     }
 
+    @Test func theCursorIsAnArrowWhileAPanelIsOpen() throws {
+        let (controller, frame) = try launch()
+        // Links from edge to edge, so there's always one behind the panel.
+        let line = "https://example.com/" + String(repeating: "a", count: 40) + " "
+        frame.editor.show(String(repeating: line, count: 60))
+        controller.window.layoutIfNeeded()
+        let textView = frame.editor.textView
+        /// Does what AppKit does: every view that follows the mouse hears about it, covered or not.
+        /// It only shows the text cursor in an active window, so here that's a crosshair, for "left alone".
+        func cursor(at point: NSPoint, in view: NSView) throws -> NSCursor {
+            let event = NSEvent.mouseEvent(
+                with: .mouseMoved, location: view.convert(point, to: nil), modifierFlags: .command, timestamp: 0,
+                windowNumber: controller.window.windowNumber, context: nil, eventNumber: 0, clickCount: 0,
+                pressure: 0)
+            NSCursor.crosshair.set()
+            frame.mouseMoved(with: try #require(event))
+            textView.mouseMoved(with: try #require(event))
+            return NSCursor.current
+        }
+        func center(of view: NSView) -> NSPoint { NSPoint(x: view.bounds.midX, y: view.bounds.midY) }
+        let link = NSPoint(x: textView.textContainerOrigin.x + 60, y: textView.textContainerOrigin.y + 8)
+        #expect(textView.isUncovered(at: textView.convert(link, to: nil)))
+        #expect(try cursor(at: link, in: textView) == .pointingHand)
+
+        controller.toggleSettings()
+        controller.window.layoutIfNeeded()
+        let settings = try #require(frame.panel as? SettingsView)
+        var covered: [NSView] = [settings, settings.loginSwitch, settings.onTopSwitch, settings.fontSizeStepper]
+        covered += [settings.updateButton] + settings.swatches
+        for view in covered {
+            #expect(!textView.isUncovered(at: view.convert(center(of: view), to: nil)))
+            #expect(try cursor(at: center(of: view), in: view) == .arrow)
+        }
+        // A click on the sheet closes the panel, so it isn't text for now.
+        #expect(try cursor(at: link, in: textView) == .arrow)
+
+        controller.toggleList()
+        controller.window.layoutIfNeeded()
+        let list = try #require(frame.panel)
+        #expect(try cursor(at: center(of: list), in: list) == .arrow)
+        let fields = list.subviews.compactMap { $0 as? NSTextField }.filter(\.isEditable)
+        let field = try #require(fields.first)
+        #expect(try cursor(at: center(of: field), in: field) == .crosshair)
+
+        list.cancelOperation(nil)
+        #expect(try cursor(at: link, in: textView) == .pointingHand)
+    }
+
     @Test func settingsFitInTheSmallestWindow() throws {
         let (controller, frame) = try launch()
         controller.window.setFrame(NSRect(origin: .zero, size: controller.window.minSize), display: false)
@@ -542,8 +590,30 @@ struct TextTests {
         #expect(title(String(repeating: "x", count: 500)).count == 120)
     }
 
-    @Test(arguments: NoteColor.allCases) func whiteTextIsReadableOnEveryColor(color: NoteColor) {
-        #expect(contrast(color.hex, 0xFFFFFF) >= 4.5)
+    @Test(arguments: NoteColor.allCases, [NSAppearance.Name.aqua, .darkAqua])
+    func textIsReadableOnEveryColor(color: NoteColor, appearance: NSAppearance.Name) throws {
+        func hex(_ color: NSColor) throws -> Int {
+            var resolved: NSColor?
+            NSAppearance(named: appearance)?.performAsCurrentDrawingAppearance {
+                resolved = color.usingColorSpace(.sRGB)
+            }
+            let rgb = try #require(resolved)
+            return [rgb.redComponent, rgb.greenComponent, rgb.blueComponent].reduce(0) {
+                $0 << 8 | Int(($1 * 255).rounded())
+            }
+        }
+        for background in [color.nsColor, color.rowSelection] {
+            #expect(contrast(try hex(background), try hex(color.text)) >= 4.5)
+        }
+        #expect(contrast(try hex(Theme.sheet), try hex(color.caret)) >= 3)
+    }
+
+    /// Colors are part of file names, so notes from before the editor color have to keep theirs.
+    @Test func filesWithoutAColorKeepTheOneTheyHad() {
+        let ids = ["todo.txt", "my.old note.txt", "ideas.txt", "a.txt", "b.txt", "c.txt", "d.txt"]
+        #expect(
+            ids.map { NoteColor(noteID: $0).rawValue } == ["pine", "teal", "rust", "violet", "rust", "teal", "cobalt"])
+        #expect(NoteColor(noteID: "2026-12-27-170422-editor.txt") == .editor)
     }
 
     private func contrast(_ a: Int, _ b: Int) -> Double {

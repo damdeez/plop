@@ -41,7 +41,7 @@ final class NoteStore {
     /// A new, empty note in the least used color. It gets a file the first time it's saved.
     func makeNote() -> Note {
         let uses = Dictionary(grouping: notes, by: \.color).mapValues(\.count)
-        let color = NoteColor.allCases.min { uses[$0, default: 0] < uses[$1, default: 0] }!
+        let color = NoteColor.automatic.min { uses[$0, default: 0] < uses[$1, default: 0] }!
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd-HHmmss"

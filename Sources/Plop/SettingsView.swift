@@ -34,7 +34,7 @@ final class SettingsView: PanelView {
         let fontSizeRow = NSStackView(views: [fontSizeLabel, fontSizeStepper])
         fontSizeRow.spacing = 6
         let colorRow = NSStackView(views: swatches)
-        colorRow.spacing = 6
+        colorRow.spacing = 2
         let finderButton = NSButton(title: "Show in Finder", target: nil, action: #selector(showInFinder))
         grid = NSGridView(views: [
             [Self.label("Open at login"), loginSwitch],
@@ -158,6 +158,11 @@ final class SwatchButton: NSButton {
     override func draw(_ dirtyRect: NSRect) {
         noteColor.nsColor.setFill()
         NSBezierPath(ovalIn: bounds.insetBy(dx: 4, dy: 4)).fill()
+        // Nearly the same color as the panel, so it needs an edge.
+        if noteColor == .editor {
+            Theme.dimText.setStroke()
+            NSBezierPath(ovalIn: bounds.insetBy(dx: 4.5, dy: 4.5)).stroke()
+        }
         if isChosen {
             Theme.text.setStroke()
             let ring = NSBezierPath(ovalIn: bounds.insetBy(dx: 1.5, dy: 1.5))
