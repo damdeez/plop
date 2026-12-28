@@ -21,10 +21,7 @@ Needs macOS 14 or later, on Apple silicon or Intel.
 
 1. Download `Plop.zip` from the [latest release](https://github.com/damdeez/plop/releases/latest).
 2. Open the zip and drag Plop to your Applications folder.
-3. Open Plop. macOS blocks it the first time, because it isn't notarized by Apple.
-4. Go to System Settings > Privacy & Security, scroll down and click **Open Anyway**. You only do this once per version.
-
-If a company manages the Mac, it may not allow step 4. Ask IT rather than working around it.
+3. Open Plop. It's notarized by Apple, so macOS only asks whether you want to open something from the internet.
 
 Notes stay on the Mac they were written on. They don't sync.
 
@@ -79,8 +76,10 @@ To put out a new version, change `VERSION` in `scripts/build.sh` in a pull reque
 
 ```bash
 ./scripts/package.sh
-gh release create v0.2.0 build/Plop.zip --generate-notes
+gh release create v0.2.1 build/Plop.zip --generate-notes
 ```
+
+`package.sh` signs the app and has Apple notarize it, which takes an Apple Developer account. The top of the script says what it needs.
 
 ## Contributing
 
