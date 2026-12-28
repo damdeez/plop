@@ -25,7 +25,6 @@ tile.fill()
 color(0x23212B).setFill()
 NSBezierPath(roundedRect: NSRect(x: 318, y: -100, width: 900, height: 846), xRadius: 84, yRadius: 84).fill()
 
-for y in [604, 484, 364, 244] as [CGFloat] { bar(190, y, 62, 0xAFC1F3) }
 bar(400, 604, 330, 0xE9E6F0)
 bar(400, 484, 420, 0xF08BB4)
 bar(400, 364, 250, 0x9CCF8A)
