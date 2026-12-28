@@ -16,6 +16,7 @@ final class EditorView: NSView, NSTextViewDelegate, @preconcurrency NSTextStorag
     private let gutter: GutterView
     private let storage = NSTextStorage()
 
+    static let fontSizes: ClosedRange<CGFloat> = 9...32
     var fontSize: CGFloat { didSet { applyFont() } }
 
     init(fontSize: CGFloat) {

@@ -1,7 +1,7 @@
 import AppKit
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
+final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Nil only until the notes folder has been opened.
     private var controller: NotesController?
     private var terminationSignal: DispatchSourceSignal?
@@ -34,7 +34,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         terminationSignal?.resume()
     }
 
-    func applicationDidBecomeActive(_ notification: Notification) { controller?.reloadFromDisk() }
+    func applicationDidBecomeActive(_ notification: Notification) {
+        controller?.reloadFromDisk()
+        controller?.refreshSettings()
+    }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
@@ -46,21 +49,4 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
-
-    @objc func toggleOpenAtLogin() {
-        do {
-            try LoginItem.setEnabled(!LoginItem.isEnabled)
-        } catch {
-            let alert = NSAlert()
-            alert.messageText = "Plop couldn't change Open at Login"
-            alert.informativeText =
-                "\(error.localizedDescription)\n\nYou can change it in System Settings > General > Login Items."
-            alert.runModal()
-        }
-    }
-
-    func validateMenuItem(_ item: NSMenuItem) -> Bool {
-        if item.action == #selector(toggleOpenAtLogin) { item.state = LoginItem.isEnabled ? .on : .off }
-        return true
-    }
 }

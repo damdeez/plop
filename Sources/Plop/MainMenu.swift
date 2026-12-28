@@ -8,22 +8,19 @@ enum MainMenu {
         NSApp.windowsMenu = windowMenu
 
         let main = NSMenu()
-        let menus = [
-            appMenu(), fileMenu(controller), editMenu(), viewMenu(controller), colorMenu(controller), windowMenu,
-        ]
-        for menu in menus {
+        for menu in [appMenu(controller), fileMenu(controller), editMenu(), viewMenu(controller), windowMenu] {
             main.addItem(submenu(menu))
         }
         return main
     }
 
-    private static func appMenu() -> NSMenu {
+    private static func appMenu(_ controller: NotesController) -> NSMenu {
         menu(
             "Plop",
             [
                 item("About Plop", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
                 .separator(),
-                item("Open at Login", #selector(AppDelegate.toggleOpenAtLogin)),
+                item("Settings…", #selector(NotesController.toggleSettings), ",", target: controller),
                 .separator(),
                 item("Hide Plop", #selector(NSApplication.hide(_:)), "h"),
                 item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
@@ -91,21 +88,6 @@ enum MainMenu {
                 item("Smaller Text", #selector(NotesController.smallerText), "-", target: controller),
                 item("Default Text Size", #selector(NotesController.defaultTextSize), "0", target: controller),
             ])
-    }
-
-    private static func colorMenu(_ controller: NotesController) -> NSMenu {
-        menu(
-            "Color",
-            NoteColor.allCases.map { color in
-                let item = item(color.name, #selector(NotesController.changeColor(_:)), target: controller)
-                item.representedObject = color
-                item.image = NSImage(size: NSSize(width: 14, height: 14), flipped: false) { rect in
-                    color.nsColor.setFill()
-                    NSBezierPath(ovalIn: rect.insetBy(dx: 1, dy: 1)).fill()
-                    return true
-                }
-                return item
-            })
     }
 
     private static func windowMenu() -> NSMenu {

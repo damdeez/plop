@@ -145,7 +145,7 @@ struct WindowTests {
         frame.title = "A note"
         window.layoutIfNeeded()
         let root = try #require(frame.superview)
-        for button in [frame.titleButton, frame.listButton] {
+        for button in [frame.titleButton, frame.listButton, frame.settingsButton] {
             let point = root.convert(NSPoint(x: button.bounds.midX, y: button.bounds.midY), from: button)
             #expect(root.hitTest(root.superview?.convert(point, from: root) ?? point) === button)
         }
@@ -182,6 +182,9 @@ final class ControllerTests {
         frame.editor.textView.insertText(text, replacementRange: frame.editor.textView.selectedRange())
     }
 
+    /// Not `performClick`, which stops the main run loop. The test process then ends early, with exit code 0.
+    private func press(_ control: NSControl) { control.sendAction(control.action, to: control.target) }
+
     @Test func aRestartBringsBackTheNoteAndCursor() throws {
         let first = try launch()
         type("one\ntwo", in: first.frame)
@@ -214,17 +217,14 @@ final class ControllerTests {
 
     @Test func changingTheColorKeepsTextCursorAndUndo() throws {
         let (controller, frame) = try launch()
-        let item = NSMenuItem()
         // Once before the note has a file, and once with text that hasn't been saved yet.
         for color in [NoteColor.violet, .pine] {
-            item.representedObject = color
-            controller.changeColor(item)
+            controller.changeColor(to: color)
             #expect(frame.noteColor == color)
             if color == .violet { type("typed just now", in: frame) }
         }
         frame.editor.textView.setSelectedRange(NSRange(location: 5, length: 4))
-        item.representedObject = NoteColor.teal
-        controller.changeColor(item)
+        controller.changeColor(to: .teal)
         #expect(frame.editor.textView.selectedRange() == NSRange(location: 5, length: 4))
         #expect(frame.editor.textView.undoManager?.canUndo == true)
         #expect(controller.prepareToQuit())
@@ -236,17 +236,53 @@ final class ControllerTests {
         #expect(try NoteStore(directory: directory).notes.count == 1)
     }
 
-    @Test func theColorMenuTicksTheNotesColor() throws {
+    @Test func settingsShowAndChangeWhatTheNoteUses() throws {
         let (controller, frame) = try launch()
-        let menu = MainMenu.make(for: controller)
-        let items = try #require(menu.items.compactMap(\.submenu).first { $0.title == "Color" }).items
-        #expect(items.count == NoteColor.allCases.count)
-        for chosen in items {
-            controller.changeColor(chosen)
-            #expect(items.allSatisfy(controller.validateMenuItem))
-            #expect(items.filter { $0.state == .on } == [chosen])
-            #expect(chosen.title == frame.noteColor.name)
+        controller.toggleSettings()
+        let settings = try #require(frame.panel as? SettingsView)
+        func chosen() -> [NoteColor] { settings.swatches.filter(\.isChosen).map(\.noteColor) }
+        #expect(chosen() == [frame.noteColor])
+
+        for swatch in settings.swatches {
+            press(swatch)
+            #expect(frame.noteColor == swatch.noteColor)
+            #expect(chosen() == [swatch.noteColor])
         }
+
+        settings.fontSizeStepper.doubleValue = 20
+        press(settings.fontSizeStepper)
+        #expect(frame.editor.fontSize == 20)
+        // The menu's shortcuts still work, and the panel keeps up.
+        controller.smallerText()
+        #expect(settings.values.fontSize == 19)
+        #expect(settings.fontSizeStepper.doubleValue == 19)
+        #expect(try launch().frame.editor.fontSize == 19)
+    }
+
+    @Test func onlyOnePanelIsOpenAndItHoldsTheKeyboard() throws {
+        let (controller, frame) = try launch()
+        type("text", in: frame)
+        controller.toggleSettings()
+        #expect(controller.window.firstResponder === frame.panel)
+        controller.toggleList()
+        #expect(frame.panel is NoteListView)
+        #expect(frame.subviews.filter { $0 is PanelView }.count == 1)
+        controller.toggleSettings()
+        #expect(frame.panel is SettingsView)
+        frame.panel?.cancelOperation(nil)
+        #expect(frame.panel == nil)
+        #expect(controller.window.firstResponder === frame.editor.textView)
+        #expect(frame.editor.textView.string == "text")
+    }
+
+    @Test func settingsFitInTheSmallestWindow() throws {
+        let (controller, frame) = try launch()
+        controller.window.setFrame(NSRect(origin: .zero, size: controller.window.minSize), display: false)
+        controller.toggleSettings()
+        controller.window.layoutIfNeeded()
+        let panel = try #require(frame.panel)
+        #expect(panel.frame.height == panel.preferredHeight)
+        #expect(frame.bounds.contains(panel.frame))
     }
 
     @Test func changesMadeOutsideTheAppShowUp() throws {
@@ -269,10 +305,10 @@ final class ControllerTests {
         func rows(in view: NSView) -> [NSView] {
             view.subviews.flatMap { $0.accessibilityLabel()?.hasPrefix("older,") == true ? [$0] : rows(in: $0) }
         }
-        let row = try #require(frame.list.map(rows)?.first)
+        let row = try #require(frame.panel.map(rows)?.first)
         #expect(row.accessibilityPerformPress())
         #expect(frame.editor.textView.string == "older")
-        #expect(frame.list == nil)
+        #expect(frame.panel == nil)
     }
 
     @Test func mostOfTheTitleBarIsFreeForDragging() throws {

@@ -42,11 +42,13 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
 
         configureWindow()
         editor.onChange = { [weak self] in self?.textChanged() }
-        frameView.onClickOutsideList = { [weak self] in self?.closeList() }
+        frameView.onClickOutsidePanel = { [weak self] in self?.closePanel() }
         for button in [frameView.titleButton, frameView.listButton] {
             button.target = self
             button.action = #selector(toggleList)
         }
+        frameView.settingsButton.target = self
+        frameView.settingsButton.action = #selector(toggleSettings)
 
         let selection =
             last == nil
@@ -164,6 +166,7 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
         editor.show(note.text, selection: selection)
         updateTitle()
         rememberPlace()
+        refreshSettings()
     }
 
     /// Leaves the current note, unless its text couldn't be saved.
@@ -201,7 +204,7 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
     // MARK: Commands
 
     @objc func newNote() {
-        closeList()
+        closePanel()
         showWindow()
         // Already on an empty note.
         if current.isBlank, !hasUnsavedText { return }
@@ -210,33 +213,52 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
     }
 
     @objc func toggleList() {
-        if frameView.list != nil {
-            closeList()
+        if frameView.panel is NoteListView {
+            closePanel()
             return
         }
         showWindow()
         guard save() else { return }
         let list = NoteListView(currentID: current.id) { [store] in store.search($0) }
-        list.onClose = { [weak self] in self?.closeList() }
         list.onOpen = { [weak self] in self?.open($0) }
-        frameView.list = list
-        list.focus()
+        openPanel(list)
     }
 
-    private func closeList() {
-        guard frameView.list != nil else { return }
-        frameView.list = nil
+    @objc func toggleSettings() {
+        if frameView.panel is SettingsView {
+            closePanel()
+            return
+        }
+        showWindow()
+        let settings = SettingsView(values: settingsValues)
+        settings.onOpensAtLogin = { [weak self] in self?.setOpensAtLogin($0) }
+        settings.onFontSize = { [weak self] in self?.setFontSize($0) }
+        settings.onNoteColor = { [weak self] in self?.changeColor(to: $0) }
+        settings.onShowInFinder = { [weak self] in self?.showInFinder() }
+        openPanel(settings)
+    }
+
+    private func openPanel(_ panel: PanelView) {
+        panel.onClose = { [weak self] in self?.closePanel() }
+        frameView.panel = panel
+        window.recalculateKeyViewLoop()
+        panel.focus()
+    }
+
+    private func closePanel() {
+        guard frameView.panel != nil else { return }
+        frameView.panel = nil
         window.makeFirstResponder(editor.textView)
     }
 
     private func open(_ note: Note) {
-        closeList()
+        closePanel()
         guard note.id != current.id, leaveCurrentNote() else { return }
         show(note)
     }
 
     @objc func moveToTrash() {
-        closeList()
+        closePanel()
         // Save first, so what lands in the Trash is what was on screen.
         guard save() else { return }
         do {
@@ -248,16 +270,15 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
         }
     }
 
-    /// Uses the color in the menu item's `representedObject`.
-    @objc func changeColor(_ item: NSMenuItem) {
-        guard let color = item.representedObject as? NoteColor else { return }
+    func changeColor(to color: NoteColor) {
         // The list would still have the old file name.
-        closeList()
+        if frameView.panel is NoteListView { closePanel() }
         guard save() else { return }
         do {
             current = try store.changeColor(of: current, to: color)
             frameView.noteColor = current.color
             rememberPlace()
+            refreshSettings()
         } catch {
             showMessage("Color not changed: \(error.localizedDescription)")
         }
@@ -277,20 +298,34 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
     @objc func defaultTextSize() { setFontSize(Self.defaultFontSize) }
 
     private func setFontSize(_ size: CGFloat) {
-        editor.fontSize = min(32, max(9, size))
+        editor.fontSize = min(EditorView.fontSizes.upperBound, max(EditorView.fontSizes.lowerBound, size))
         defaults.set(editor.fontSize, forKey: Key.fontSize)
+        refreshSettings()
     }
 
-    func validateMenuItem(_ item: NSMenuItem) -> Bool {
-        switch item.action {
-        case #selector(moveToTrash):
-            return store.note(id: current.id) != nil || !current.isBlank
-        case #selector(changeColor(_:)):
-            item.state = item.representedObject as? NoteColor == current.color ? .on : .off
-            return true
-        default:
-            return true
+    private func setOpensAtLogin(_ opensAtLogin: Bool) {
+        do {
+            try LoginItem.setEnabled(opensAtLogin)
+        } catch {
+            let alert = NSAlert()
+            alert.messageText = "Plop couldn't change Open at login"
+            alert.informativeText =
+                "\(error.localizedDescription)\n\nYou can change it in System Settings > General > Login Items."
+            alert.runModal()
         }
+        // Shows what macOS ended up with, which may not be what was asked for.
+        refreshSettings()
+    }
+
+    private var settingsValues: SettingsView.Values {
+        .init(opensAtLogin: LoginItem.isEnabled, fontSize: editor.fontSize, noteColor: current.color)
+    }
+
+    /// The values can change from the menus, in System Settings or with the note while the panel is open.
+    func refreshSettings() { (frameView.panel as? SettingsView)?.values = settingsValues }
+
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        item.action == #selector(moveToTrash) ? store.note(id: current.id) != nil || !current.isBlank : true
     }
 
     // MARK: Window

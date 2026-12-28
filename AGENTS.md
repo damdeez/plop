@@ -30,14 +30,16 @@ This copy still shares its settings, such as the last open note and the text siz
 | --- | --- |
 | `AppDelegate.swift` | Launching and quitting |
 | `MainMenu.swift` | Menus and shortcuts |
-| `LoginItem.swift` | The Open at Login setting |
+| `LoginItem.swift` | Opening at login |
 | `NotesController.swift` | Ties the window to the notes: saving, switching, trashing |
 | `NoteStore.swift` | Reads and writes the files |
 | `Note.swift`, `NoteColor.swift`, `Lines.swift` | Plain values and text helpers, no AppKit |
 | `FrameView.swift` | The colored frame and title bar |
 | `EditorView.swift`, `GutterView.swift` | The text view and its line numbers |
 | `Highlighter.swift` | Which text gets which color |
+| `PanelView.swift` | What the two panels below share |
 | `NoteListView.swift` | The ⌘B list |
+| `SettingsView.swift` | The ⌘, settings |
 | `Theme.swift` | Every color and font |
 
 ## Rules that aren't obvious from the code
@@ -55,4 +57,4 @@ This copy still shares its settings, such as the last open note and the text siz
 
 Follow the [Swift API Design Guidelines](https://www.swift.org/documentation/api-design-guidelines/). `swift format` settles the layout, using `.swift-format`. Comments say why, not what. Text in the app is plain and in sentence case.
 
-Add a test for each bug you fix. Dragging the window and clicking in the title bar need checking by hand with a real mouse.
+Add a test for each bug you fix. A test run only passed if it ends with "Test run with … passed": exit code 0 alone can mean it stopped early. Dragging the window and clicking in the title bar need checking by hand with a real mouse.

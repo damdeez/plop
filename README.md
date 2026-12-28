@@ -9,7 +9,7 @@ A small macOS scratchpad that looks like a code editor and keeps what you type. 
 *Made-up notes.*
 
 - **Saves itself.** No save button, no file names. Plop reopens on the note you left, with the cursor where it was.
-- **Every note has its own color.** It fills the window's frame, so you can tell which note you're in at a glance. Plop picks one of six for a new note, and the **Color** menu changes it.
+- **Every note has its own color.** It fills the window's frame, so you can tell which note you're in at a glance. Plop picks one of six for a new note, and you can change it in Settings.
 - **Plain text.** Each note is a `.txt` file on your Mac. Nothing is sent anywhere.
 - **Light and dark.** It follows your Mac's setting.
 
@@ -48,8 +48,11 @@ This builds the app, puts it in `/Applications` and opens it.
 | ⌘F | Find in the note |
 | ⌘+ ⌘- ⌘0 | Text size |
 | ⇧⌘R | Show the note in Finder |
+| ⌘, | Settings |
 
-To have Plop open when you log in, choose **Plop > Open at Login**.
+## Settings
+
+Click the gear at the top right, or choose **Plop > Settings…**. That's where you have Plop open at login, change the text size and pick this note's color.
 
 <img src="docs/images/all-notes.png" width="680" alt="The list of all notes, each with its color, line count, title and when it was last edited">
 

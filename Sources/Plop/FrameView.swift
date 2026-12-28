@@ -5,6 +5,7 @@ final class FrameView: NSView {
     let editor: EditorView
     let titleButton = TitleBarButton()
     let listButton = TitleBarButton()
+    let settingsButton = TitleBarButton()
 
     var noteColor = NoteColor.cobalt {
         didSet {
@@ -27,15 +28,15 @@ final class FrameView: NSView {
         }
     }
 
-    /// The open note list, if there is one.
-    var list: NoteListView? {
+    /// The note list or the settings, whichever is open.
+    var panel: PanelView? {
         didSet {
             oldValue?.removeFromSuperview()
-            if let list { addSubview(list) }
+            if let panel { addSubview(panel) }
             needsLayout = true
         }
     }
-    var onClickOutsideList: (() -> Void)?
+    var onClickOutsidePanel: (() -> Void)?
 
     init(editor: EditorView) {
         self.editor = editor
@@ -43,7 +44,7 @@ final class FrameView: NSView {
         wantsLayer = true
         layer?.backgroundColor = noteColor.nsColor.cgColor
         editor.noteColor = noteColor
-        for button in [titleButton, listButton] {
+        for button in [titleButton, listButton, settingsButton] {
             button.isBordered = false
             button.setButtonType(.momentaryChange)
             button.lineBreakMode = .byTruncatingTail
@@ -53,6 +54,11 @@ final class FrameView: NSView {
         titleButton.alignment = .left
         titleButton.toolTip = "Show all notes"
         style(listButton, "All notes  ⌘B", weight: .regular, color: Theme.onNoteColor)
+        let gear = NSImage(systemSymbolName: "gearshape.fill", accessibilityDescription: "Settings")
+        settingsButton.image = gear?.withSymbolConfiguration(.init(pointSize: 13, weight: .regular))
+        settingsButton.imagePosition = .imageOnly
+        settingsButton.contentTintColor = Theme.onNoteColor
+        settingsButton.toolTip = "Settings"
         addSubview(editor)
     }
 
@@ -70,31 +76,31 @@ final class FrameView: NSView {
         let fullScreen = window?.styleMask.contains(.fullScreen) == true
         let left: CGFloat = fullScreen ? 16 : 82
         let listWidth = ceil(listButton.attributedTitle.size().width) + 6
-        listButton.frame = NSRect(x: bounds.width - listWidth - 12, y: y, width: listWidth, height: height)
+        settingsButton.frame = NSRect(x: bounds.width - 24 - 10, y: y, width: 24, height: height)
+        listButton.frame = NSRect(x: settingsButton.frame.minX - listWidth - 8, y: y, width: listWidth, height: height)
         // Only as wide as its text, which leaves the rest of the bar for dragging the window.
         let titleWidth = ceil(titleButton.attributedTitle.size().width) + 6
         let room = max(0, listButton.frame.minX - left - 16)
         titleButton.frame = NSRect(x: left, y: y, width: min(titleWidth, room), height: height)
         editor.frame = NSRect(x: 0, y: bar, width: bounds.width, height: bounds.height - bar)
 
-        if let list {
-            let width = min(520, bounds.width - 32)
-            let available = bounds.height - bar - 24
-            list.frame = NSRect(
-                x: ((bounds.width - width) / 2).rounded(), y: bar + 8, width: width,
-                height: min(list.preferredHeight, available))
+        if let panel {
+            let width = min(panel.maxWidth, bounds.width - 32)
+            let available = bounds.height - bar - 16
+            let x = panel.placement == .center ? ((bounds.width - width) / 2).rounded() : bounds.width - width - 10
+            panel.frame = NSRect(x: x, y: bar + 8, width: width, height: min(panel.preferredHeight, available))
         }
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         let hit = super.hitTest(point)
-        // While the list is open, a click on the sheet closes it instead of moving the cursor.
-        if let list, let hit, !hit.isDescendant(of: list), hit.isDescendant(of: editor) { return self }
+        // While a panel is open, a click on the sheet closes it instead of moving the cursor.
+        if let panel, let hit, !hit.isDescendant(of: panel), hit.isDescendant(of: editor) { return self }
         return hit
     }
 
     override func mouseDown(with event: NSEvent) {
-        if list != nil { onClickOutsideList?() } else { super.mouseDown(with: event) }
+        if panel != nil { onClickOutsidePanel?() } else { super.mouseDown(with: event) }
     }
 
     private func style(_ button: NSButton, _ text: String, weight: NSFont.Weight, color: NSColor) {

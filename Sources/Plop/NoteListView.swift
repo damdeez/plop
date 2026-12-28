@@ -1,9 +1,8 @@
 import AppKit
 
 /// The list that drops down from the title bar: type to search, arrows to move, Return to open.
-final class NoteListView: NSView, NSTableViewDataSource, NSTableViewDelegate, NSTextFieldDelegate {
+final class NoteListView: PanelView, NSTableViewDataSource, NSTableViewDelegate, NSTextFieldDelegate {
     var onOpen: ((Note) -> Void)?
-    var onClose: (() -> Void)?
 
     private let search: (String) -> [Note]
     private let currentID: String
@@ -20,14 +19,7 @@ final class NoteListView: NSView, NSTableViewDataSource, NSTableViewDelegate, NS
     init(currentID: String, search: @escaping (String) -> [Note]) {
         self.currentID = currentID
         self.search = search
-        super.init(frame: .zero)
-        wantsLayer = true
-        shadow = NSShadow()
-        layer?.cornerRadius = 10
-        layer?.borderWidth = 1
-        layer?.shadowOpacity = 0.35
-        layer?.shadowRadius = 18
-        layer?.shadowOffset = CGSize(width: 0, height: -8)
+        super.init(placement: .center, maxWidth: 520)
 
         field.placeholderString = "Find a note"
         field.font = Theme.font(size: 14)
@@ -73,19 +65,8 @@ final class NoteListView: NSView, NSTableViewDataSource, NSTableViewDelegate, NS
         refresh()
     }
 
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("Not used") }
-
-    override var isFlipped: Bool { true }
-    override var wantsUpdateLayer: Bool { true }
-
-    override func updateLayer() {
-        layer?.backgroundColor = Theme.panel.cgColor
-        layer?.borderColor = Theme.panelEdge.cgColor
-    }
-
     /// Tall enough for the notes, up to nine of them.
-    var preferredHeight: CGFloat {
+    override var preferredHeight: CGFloat {
         Self.fieldHeight + Self.rowHeight * CGFloat(min(9, max(1, notes.count))) + 8
     }
 
@@ -99,7 +80,7 @@ final class NoteListView: NSView, NSTableViewDataSource, NSTableViewDelegate, NS
         emptyLabel.frame = NSRect(x: 14, y: list.minY + 7, width: list.width - 28, height: 18)
     }
 
-    func focus() { window?.makeFirstResponder(field) }
+    override func focus() { window?.makeFirstResponder(field) }
 
     private func refresh() {
         notes = search(field.stringValue)
