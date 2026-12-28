@@ -1,0 +1,29 @@
+name: Test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  # The rules for main wait for a check with this name.
+  test:
+    runs-on: xcode-27
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the formatting
+        run: swift format lint --strict -r Sources Tests scripts Package.swift
+      - name: Test
+        # Exit code 0 alone can mean the tests stopped early.
+        run: |
+          set -o pipefail
+          swift test 2>&1 | tee test.log
+          grep -q "Test run with .* passed" test.log
+      - name: Build the app
+        run: ./scripts/build.sh
