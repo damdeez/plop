@@ -73,6 +73,7 @@ final class NoteListView: NSView, NSTableViewDataSource, NSTableViewDelegate, NS
         refresh()
     }
 
+    @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("Not used") }
 
     override var isFlipped: Bool { true }
@@ -145,7 +146,8 @@ final class NoteListView: NSView, NSTableViewDataSource, NSTableViewDelegate, NS
     func numberOfRows(in tableView: NSTableView) -> Int { notes.count }
 
     func tableView(_ tableView: NSTableView, viewFor column: NSTableColumn?, row: Int) -> NSView? {
-        NoteRow(note: notes[row])
+        let note = notes[row]
+        return NoteRow(note: note) { [weak self] in self?.onOpen?(note) }
     }
 
     func tableViewSelectionDidChange(_ notification: Notification) {
@@ -166,11 +168,14 @@ private final class NoteRow: NSTableCellView {
     private let note: Note
     private let lines: String
     private let edited: String
+    private let onPress: () -> Void
 
-    init(note: Note) {
+    init(note: Note, onPress: @escaping () -> Void) {
         self.note = note
+        self.onPress = onPress
         lines = note.lineCount > 999 ? "999+" : String(note.lineCount)
-        edited = -note.modified.timeIntervalSinceNow < 60
+        edited =
+            -note.modified.timeIntervalSinceNow < 60
             ? "just now" : note.modified.formatted(.relative(presentation: .named, unitsStyle: .abbreviated))
         super.init(frame: .zero)
         setAccessibilityElement(true)
@@ -178,9 +183,16 @@ private final class NoteRow: NSTableCellView {
         setAccessibilityLabel("\(note.title), \(lines) lines, edited \(edited)")
     }
 
+    @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("Not used") }
 
     override var isFlipped: Bool { true }
+
+    /// How VoiceOver opens a note. Clicks go through the table instead.
+    override func accessibilityPerformPress() -> Bool {
+        onPress()
+        return true
+    }
 
     override func draw(_ dirtyRect: NSRect) {
         let stripWidth: CGFloat = 44
@@ -189,12 +201,18 @@ private final class NoteRow: NSTableCellView {
 
         let style = NSMutableParagraphStyle()
         style.lineBreakMode = .byTruncatingTail
-        func draw(_ text: String, size: CGFloat, weight: NSFont.Weight, color: NSColor, x: CGFloat, width: CGFloat?) -> CGFloat {
+        /// Draws from `x`, or up to `x` when there's no width. Returns how wide the text is.
+        @discardableResult
+        func draw(
+            _ text: String, size: CGFloat, weight: NSFont.Weight = .regular, color: NSColor, x: CGFloat,
+            width: CGFloat? = nil
+        ) -> CGFloat {
             let string = NSAttributedString(
                 string: text,
-                attributes: [.font: Theme.font(size: size, weight: weight), .foregroundColor: color, .paragraphStyle: style])
+                attributes: [
+                    .font: Theme.font(size: size, weight: weight), .foregroundColor: color, .paragraphStyle: style,
+                ])
             let measured = string.size()
-            // Without a width, the text ends at x instead.
             let rect = NSRect(
                 x: width == nil ? x - measured.width : x, y: ((bounds.height - measured.height) / 2).rounded(),
                 width: width ?? ceil(measured.width) + 1, height: measured.height)
@@ -202,13 +220,10 @@ private final class NoteRow: NSTableCellView {
             return measured.width
         }
 
-        _ = draw(
-            lines, size: 12, weight: .regular, color: isSelected ? Theme.onInk : Theme.onInkQuiet,
-            x: stripWidth - 9, width: nil)
+        draw(lines, size: 12, color: isSelected ? Theme.onInk : Theme.onInkQuiet, x: stripWidth - 9)
         let dateWidth = draw(
-            edited, size: 11, weight: .regular, color: isSelected ? Theme.onInk : Theme.dimText,
-            x: bounds.maxX - 14, width: nil)
-        _ = draw(
+            edited, size: 11, color: isSelected ? Theme.onInk : Theme.dimText, x: bounds.maxX - 14)
+        draw(
             note.title, size: 13, weight: isSelected ? .semibold : .regular,
             color: isSelected ? Theme.onInk : Theme.text,
             x: stripWidth + 12, width: max(0, bounds.width - stripWidth - 12 - dateWidth - 28))

@@ -13,7 +13,7 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
     private var saveTimer: Timer?
     private var messageTimer: Timer?
     /// Stays in the title bar until the text is safely on disk.
-    private var saveProblem: String?
+    private var saveError: (any Error)?
 
     private enum Key {
         static let lastNote = "lastNote"
@@ -22,10 +22,11 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
         static let fontSize = "fontSize"
     }
     private static let defaultFontSize: CGFloat = 14
-    private let defaults = UserDefaults.standard
+    private let defaults: UserDefaults
 
-    init(store: NoteStore) {
+    init(store: NoteStore, defaults: UserDefaults = .standard) {
         self.store = store
+        self.defaults = defaults
         let size = defaults.double(forKey: Key.fontSize)
         editor = EditorView(fontSize: size > 0 ? size : Self.defaultFontSize)
         frameView = FrameView(editor: editor)
@@ -39,6 +40,24 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
             backing: .buffered, defer: false)
         super.init()
 
+        configureWindow()
+        editor.onChange = { [weak self] in self?.textChanged() }
+        frameView.onClickOutsideList = { [weak self] in self?.closeList() }
+        for button in [frameView.titleButton, frameView.listButton] {
+            button.target = self
+            button.action = #selector(toggleList)
+        }
+
+        let selection =
+            last == nil
+            ? NSRange()
+            : NSRange(
+                location: max(0, defaults.integer(forKey: Key.selectionStart)),
+                length: max(0, defaults.integer(forKey: Key.selectionLength)))
+        show(current, selection: selection)
+    }
+
+    private func configureWindow() {
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         window.isReleasedWhenClosed = false
@@ -48,20 +67,6 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
         window.delegate = self
         window.center()
         window.setFrameAutosaveName("Main")
-
-        editor.onChange = { [weak self] in self?.textChanged() }
-        frameView.onClickOutsideList = { [weak self] in self?.closeList() }
-        for button in [frameView.titleButton, frameView.listButton] {
-            button.target = self
-            button.action = #selector(toggleList)
-        }
-
-        let selection = last == nil
-            ? NSRange()
-            : NSRange(
-                location: max(0, defaults.integer(forKey: Key.selectionStart)),
-                length: max(0, defaults.integer(forKey: Key.selectionLength)))
-        show(current, selection: selection)
     }
 
     func showWindow() {
@@ -87,38 +92,39 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
 
     private func scheduleSave(after delay: TimeInterval) {
         saveTimer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated { _ = self?.save() }
+            MainActor.assumeIsolated { () -> Void in self?.save() }
         }
     }
 
-    /// Writes unsaved text to disk. Returns the reason if it couldn't; the text stays in the window.
+    /// Writes unsaved text to disk. If it can't, the text stays in the window and it tries again soon.
+    /// - Returns: Whether everything is saved.
     @discardableResult
-    func save() -> Error? {
+    func save() -> Bool {
         saveTimer?.invalidate()
         saveTimer = nil
         rememberPlace()
-        guard hasUnsavedText else { return nil }
+        guard hasUnsavedText else { return true }
         // A note that never had anything in it doesn't need a file.
         if current.isBlank, store.note(id: current.id) == nil {
             markSaved()
-            return nil
+            return true
         }
         do {
             try store.save(current)
             markSaved()
-            return nil
+            return true
         } catch {
-            saveProblem = "Not saved: \(error.localizedDescription)"
+            saveError = error
             updateTitle()
             scheduleSave(after: 3)
-            return error
+            return false
         }
     }
 
     private func markSaved() {
         hasUnsavedText = false
-        if saveProblem != nil {
-            saveProblem = nil
+        if saveError != nil {
+            saveError = nil
             updateTitle()
         }
     }
@@ -132,9 +138,14 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
 
     /// Picks up notes that were changed, added or removed outside the app.
     func reloadFromDisk() {
-        guard save() == nil else { return }
+        guard save() else { return }
         let wasOnDisk = store.note(id: current.id) != nil
-        do { try store.reload() } catch { return showMessage("Can't read the notes folder") }
+        do {
+            try store.reload()
+        } catch {
+            showMessage("Can't read the notes folder")
+            return
+        }
         if let onDisk = store.note(id: current.id) {
             if onDisk.text != current.text { show(onDisk, selection: editor.textView.selectedRange()) }
         } else if wasOnDisk {
@@ -157,15 +168,20 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
 
     /// Leaves the current note, unless its text couldn't be saved.
     private func leaveCurrentNote() -> Bool {
-        guard save() == nil else { return false }
+        guard save() else { return false }
         store.discardIfBlank(id: current.id)
         return true
     }
 
     private func updateTitle() {
         guard messageTimer == nil else { return }
-        frameView.title = saveProblem ?? current.title
-        window.title = current.title
+        let title = current.title
+        window.title = title
+        if let saveError {
+            frameView.title = "Not saved: \(saveError.localizedDescription)"
+        } else {
+            frameView.title = title
+        }
     }
 
     private func showMessage(_ message: String) {
@@ -187,14 +203,19 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
     @objc func newNote() {
         closeList()
         showWindow()
-        guard !(current.isBlank && !hasUnsavedText), leaveCurrentNote() else { return }
+        // Already on an empty note.
+        if current.isBlank, !hasUnsavedText { return }
+        guard leaveCurrentNote() else { return }
         show(store.makeNote())
     }
 
     @objc func toggleList() {
-        if frameView.list != nil { return closeList() }
+        if frameView.list != nil {
+            closeList()
+            return
+        }
         showWindow()
-        guard save() == nil else { return }
+        guard save() else { return }
         let list = NoteListView(currentID: current.id) { [store] in store.search($0) }
         list.onClose = { [weak self] in self?.closeList() }
         list.onOpen = { [weak self] in self?.open($0) }
@@ -217,7 +238,7 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
     @objc func moveToTrash() {
         closeList()
         // Save first, so what lands in the Trash is what was on screen.
-        guard save() == nil else { return }
+        guard save() else { return }
         do {
             if store.note(id: current.id) != nil { try store.trash(id: current.id) }
             show(store.notes.first ?? store.makeNote())
@@ -253,13 +274,15 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
 
     func windowDidResignKey(_ notification: Notification) { save() }
 
-    /// False when the text on screen couldn't be saved and the person chose to stay.
-    func canQuit() -> Bool {
-        if let error = save() {
+    /// Saves before the app quits, and asks what to do if that fails.
+    /// - Returns: Whether to go ahead and quit.
+    func prepareToQuit() -> Bool {
+        save()
+        if let saveError {
             let alert = NSAlert()
             alert.alertStyle = .critical
             alert.messageText = "This note isn't saved"
-            alert.informativeText = "\(error.localizedDescription)\n\nCopy the text somewhere else before you quit."
+            alert.informativeText = "\(saveError.localizedDescription)\n\nCopy the text somewhere else before you quit."
             alert.addButton(withTitle: "Keep Open")
             alert.addButton(withTitle: "Quit Without Saving")
             return alert.runModal() == .alertSecondButtonReturn

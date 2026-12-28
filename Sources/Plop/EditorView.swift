@@ -32,6 +32,18 @@ final class EditorView: NSView, NSTextViewDelegate, @preconcurrency NSTextStorag
         gutter = GutterView(textView: textView)
         super.init(frame: .zero)
 
+        configureTextView()
+        configureScrollView()
+        addSubview(scrollView)
+        addSubview(gutter)
+        applyFont()
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("Not used") }
+
+    /// Turns off everything that would change what was typed.
+    private func configureTextView() {
         textView.isRichText = false
         textView.importsGraphics = false
         textView.allowsUndo = true
@@ -47,7 +59,7 @@ final class EditorView: NSView, NSTextViewDelegate, @preconcurrency NSTextStorag
         textView.isGrammarCheckingEnabled = false
         textView.smartInsertDeleteEnabled = false
         textView.inlinePredictionType = .no
-        textView.writingToolsBehaviorIfAvailable()
+        textView.limitWritingTools()
         textView.backgroundColor = Theme.sheet
         textView.textContainerInset = NSSize(width: 8, height: 12)
         textView.isVerticallyResizable = true
@@ -57,7 +69,9 @@ final class EditorView: NSView, NSTextViewDelegate, @preconcurrency NSTextStorag
         textView.setAccessibilityLabel("Note")
         textView.delegate = self
         storage.delegate = self
+    }
 
+    private func configureScrollView() {
         scrollView.documentView = textView
         scrollView.hasVerticalScroller = true
         scrollView.automaticallyAdjustsContentInsets = false
@@ -76,13 +90,7 @@ final class EditorView: NSView, NSTextViewDelegate, @preconcurrency NSTextStorag
         scrollView.layer?.cornerRadius = 10
         scrollView.layer?.maskedCorners = .layerMinXMinYCorner
         scrollView.layer?.masksToBounds = true
-
-        addSubview(scrollView)
-        addSubview(gutter)
-        applyFont()
     }
-
-    required init?(coder: NSCoder) { fatalError("Not used") }
 
     /// Shows another note. Undo history belongs to the note it came from, so it's cleared.
     func show(_ text: String, selection: NSRange = NSRange()) {
@@ -117,7 +125,8 @@ final class EditorView: NSView, NSTextViewDelegate, @preconcurrency NSTextStorag
         range editedRange: NSRange, changeInLength delta: Int
     ) {
         guard editedMask.contains(.editedCharacters) else { return }
-        Highlighter.apply(to: textStorage, range: textStorage.mutableString.lineRange(for: editedRange), fontSize: fontSize)
+        Highlighter.apply(
+            to: textStorage, range: textStorage.mutableString.lineRange(for: editedRange), fontSize: fontSize)
     }
 
     func textViewDidChangeSelection(_ notification: Notification) { redrawGutter() }
@@ -169,7 +178,7 @@ private final class CodeTextView: NSTextView {
 
 extension NSTextView {
     /// Writing Tools would rewrite notes as prose, so keep it to the basics where it exists.
-    fileprivate func writingToolsBehaviorIfAvailable() {
+    fileprivate func limitWritingTools() {
         if #available(macOS 15.0, *) { writingToolsBehavior = .limited }
     }
 }

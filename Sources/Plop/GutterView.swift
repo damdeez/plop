@@ -15,6 +15,7 @@ final class GutterView: NSView {
         setAccessibilityElement(false)
     }
 
+    @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("Not used") }
 
     override var isFlipped: Bool { true }
@@ -25,22 +26,8 @@ final class GutterView: NSView {
     }
 
     func updateLines() {
-        lineStarts = Self.lineStarts(in: textView.string)
+        lineStarts = textView.string.lineStarts
         needsDisplay = true
-    }
-
-    nonisolated static func lineStarts(in string: String) -> [Int] {
-        let text = string as NSString
-        var starts = [0]
-        var index = 0
-        while index < text.length {
-            var end = 0
-            var contentsEnd = 0
-            text.getLineStart(nil, end: &end, contentsEnd: &contentsEnd, for: NSRange(location: index, length: 0))
-            if contentsEnd < end { starts.append(end) }
-            index = end
-        }
-        return starts
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -55,10 +42,10 @@ final class GutterView: NSView {
             .font: Theme.font(size: font.pointSize, weight: .bold), .foregroundColor: Theme.onInk,
         ]
         let caret = textView.selectedRange().location
-        let caretLine = lineStarts.partitioningIndex { $0 > caret } - 1
+        let caretLine = lineStarts.lastIndex(notAfter: caret)
 
         // The last line that starts at or before the first visible character.
-        var line = lineStarts.partitioningIndex { $0 > characters.location } - 1
+        var line = lineStarts.lastIndex(notAfter: characters.location)
         while line < lineStarts.count, lineStarts[line] <= characters.upperBound {
             let start = lineStarts[line]
             let fragment: NSRect
@@ -76,18 +63,5 @@ final class GutterView: NSView {
             number.draw(at: NSPoint(x: bounds.maxX - width - 9, y: y), withAttributes: attributes)
             line += 1
         }
-    }
-}
-
-extension Array {
-    /// The first index whose element matches, in an array where matches all come last.
-    func partitioningIndex(where matches: (Element) -> Bool) -> Int {
-        var low = 0
-        var high = count
-        while low < high {
-            let middle = (low + high) / 2
-            if matches(self[middle]) { high = middle } else { low = middle + 1 }
-        }
-        return low
     }
 }

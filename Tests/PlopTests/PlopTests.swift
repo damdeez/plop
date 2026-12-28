@@ -130,10 +130,109 @@ struct WindowTests {
     }
 }
 
+/// One at a time, because they share a settings file. A new one each time would pile up.
+@MainActor
+@Suite(.serialized)
+final class ControllerTests {
+    let directory = FileManager.default.temporaryDirectory.appending(path: "PlopTests-\(UUID().uuidString)")
+    let suite = "me.damdeez.Plop.tests"
+    let defaults: UserDefaults
+
+    init() throws {
+        _ = NSApplication.shared
+        defaults = try #require(UserDefaults(suiteName: suite))
+        defaults.removePersistentDomain(forName: suite)
+    }
+
+    deinit {
+        try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: directory.path)
+        try? FileManager.default.removeItem(at: directory)
+        UserDefaults.standard.removePersistentDomain(forName: suite)
+    }
+
+    /// What a restart does: everything is read from disk again.
+    private func launch() throws -> (controller: NotesController, frame: FrameView) {
+        let controller = NotesController(store: try NoteStore(directory: directory), defaults: defaults)
+        return (controller, try #require(controller.window.contentView as? FrameView))
+    }
+
+    private func type(_ text: String, in frame: FrameView) {
+        frame.editor.textView.insertText(text, replacementRange: frame.editor.textView.selectedRange())
+    }
+
+    @Test func aRestartBringsBackTheNoteAndCursor() throws {
+        let first = try launch()
+        type("one\ntwo", in: first.frame)
+        #expect(first.controller.save())
+        first.controller.newNote()
+        type("another", in: first.frame)
+        first.frame.editor.textView.setSelectedRange(NSRange(location: 3, length: 2))
+        #expect(first.controller.prepareToQuit())
+
+        let second = try launch()
+        #expect(second.frame.editor.textView.string == "another")
+        #expect(second.frame.editor.textView.selectedRange() == NSRange(location: 3, length: 2))
+        #expect(try NoteStore(directory: directory).notes.count == 2)
+    }
+
+    @Test func aFailedSaveKeepsTheTextAndSaysSo() throws {
+        let (controller, frame) = try launch()
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: directory.path)
+        type("precious", in: frame)
+        #expect(!controller.save())
+        #expect(frame.title.hasPrefix("Not saved"))
+        controller.newNote()
+        #expect(frame.editor.textView.string == "precious")
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: directory.path)
+        #expect(controller.save())
+        #expect(frame.title == "precious")
+        #expect(try NoteStore(directory: directory).notes.map(\.text) == ["precious"])
+    }
+
+    @Test func changesMadeOutsideTheAppShowUp() throws {
+        let (controller, frame) = try launch()
+        type("before", in: frame)
+        #expect(controller.save())
+        let file = try #require(try NoteStore(directory: directory).notes.first).id
+        try Data("after".utf8).write(to: directory.appending(path: file))
+        controller.reloadFromDisk()
+        #expect(frame.editor.textView.string == "after")
+    }
+
+    @Test func voiceOverCanOpenANoteFromTheList() throws {
+        let (controller, frame) = try launch()
+        type("older", in: frame)
+        controller.newNote()
+        type("newer", in: frame)
+        controller.toggleList()
+        controller.window.layoutIfNeeded()
+        func rows(in view: NSView) -> [NSView] {
+            view.subviews.flatMap { $0.accessibilityLabel()?.hasPrefix("older,") == true ? [$0] : rows(in: $0) }
+        }
+        let row = try #require(frame.list.map(rows)?.first)
+        #expect(row.accessibilityPerformPress())
+        #expect(frame.editor.textView.string == "older")
+        #expect(frame.list == nil)
+    }
+
+    @Test func mostOfTheTitleBarIsFreeForDragging() throws {
+        let (controller, frame) = try launch()
+        type("Short", in: frame)
+        controller.window.layoutIfNeeded()
+        #expect(frame.titleButton.frame.width < 80)
+        type(String(repeating: "long ", count: 60), in: frame)
+        controller.window.layoutIfNeeded()
+        #expect(frame.titleButton.frame.maxX < frame.listButton.frame.minX)
+    }
+}
+
 struct TextTests {
     private func kinds(_ text: String) -> [Highlighter.Kind: [String]] {
         let spans = Highlighter.spans(in: text, range: NSRange(location: 0, length: (text as NSString).length))
-        return Dictionary(grouping: spans, by: \.kind).mapValues { $0.map { (text as NSString).substring(with: $0.range) } }
+        return Dictionary(grouping: spans, by: \.kind).mapValues {
+            $0.map { (text as NSString).substring(with: $0.range) }
+        }
     }
 
     @Test func highlighting() {
@@ -146,10 +245,25 @@ struct TextTests {
     }
 
     @Test func lineStarts() {
-        #expect(GutterView.lineStarts(in: "") == [0])
-        #expect(GutterView.lineStarts(in: "a") == [0])
-        #expect(GutterView.lineStarts(in: "a\n") == [0, 2])
-        #expect(GutterView.lineStarts(in: "a\r\n\n🥚b") == [0, 3, 4])
+        #expect("".lineStarts == [0])
+        #expect("a".lineStarts == [0])
+        #expect("a\n".lineStarts == [0, 2])
+        #expect("a\r\n\n🥚b".lineStarts == [0, 3, 4])
+    }
+
+    @Test func lineLookup() {
+        #expect([0].lastIndex(notAfter: 0) == 0)
+        #expect([0, 3, 4].lastIndex(notAfter: 2) == 0)
+        #expect([0, 3, 4].lastIndex(notAfter: 3) == 1)
+        #expect([0, 3, 4].lastIndex(notAfter: 99) == 2)
+    }
+
+    @Test func titles() {
+        func title(_ text: String) -> String { Note(id: "a.txt", text: text, modified: .now).title }
+        #expect(title("") == "New note")
+        #expect(title(" \n#\n") == "New note")
+        #expect(title("\r\n\n  ## Plans  \nmore") == "Plans")
+        #expect(title(String(repeating: "x", count: 500)).count == 120)
     }
 
     @Test(arguments: Ink.allCases) func whiteTextIsReadableOnInk(ink: Ink) {

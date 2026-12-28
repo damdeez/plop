@@ -1,27 +1,5 @@
 import Foundation
 
-struct Note: Identifiable, Equatable {
-    /// The file name, which never changes once the note exists.
-    let id: String
-    var text: String
-    var modified: Date
-
-    /// The first line that has something on it, without Markdown heading marks.
-    var title: String {
-        for line in text.split(whereSeparator: \.isNewline) {
-            let title = line.drop { $0 == "#" || $0.isWhitespace }.trimmingCharacters(in: .whitespaces)
-            if !title.isEmpty { return String(title.prefix(120)) }
-        }
-        return "New note"
-    }
-
-    var ink: Ink { Ink(noteID: id) }
-
-    var lineCount: Int { GutterView.lineStarts(in: text).count }
-
-    var isBlank: Bool { text.allSatisfy(\.isWhitespace) }
-}
-
 /// Keeps each note as a plain UTF-8 text file in one folder.
 @MainActor
 final class NoteStore {
@@ -52,7 +30,8 @@ final class NoteStore {
                 let text = String(data: data, encoding: .utf8)
             else { return nil }
             // Read through a fresh URL: resource values are cached on the instance.
-            let modified = (try? URL(fileURLWithPath: file.path).resourceValues(forKeys: [.contentModificationDateKey]))?
+            let modified =
+                (try? URL(fileURLWithPath: file.path).resourceValues(forKeys: [.contentModificationDateKey]))?
                 .contentModificationDate
             return Note(id: file.lastPathComponent, text: text, modified: modified ?? .distantPast)
         }

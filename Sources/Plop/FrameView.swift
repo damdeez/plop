@@ -3,8 +3,8 @@ import AppKit
 /// The window's content: a frame in the note's ink, holding the title bar and the sheet.
 final class FrameView: NSView {
     let editor: EditorView
-    let titleButton = NSButton()
-    let listButton = NSButton()
+    let titleButton = TitleBarButton()
+    let listButton = TitleBarButton()
 
     var ink = Ink.cobalt {
         didSet {
@@ -20,7 +20,12 @@ final class FrameView: NSView {
         }
     }
 
-    var title = "" { didSet { style(titleButton, title, weight: .semibold, color: Theme.onInk) } }
+    var title = "" {
+        didSet {
+            style(titleButton, title, weight: .semibold, color: Theme.onInk)
+            needsLayout = true
+        }
+    }
 
     /// The open note list, if there is one.
     var list: NoteListView? {
@@ -51,6 +56,7 @@ final class FrameView: NSView {
         addSubview(editor)
     }
 
+    @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("Not used") }
 
     override var isFlipped: Bool { true }
@@ -65,7 +71,10 @@ final class FrameView: NSView {
         let left: CGFloat = fullScreen ? 16 : 82
         let listWidth = ceil(listButton.attributedTitle.size().width) + 6
         listButton.frame = NSRect(x: bounds.width - listWidth - 12, y: y, width: listWidth, height: height)
-        titleButton.frame = NSRect(x: left, y: y, width: max(0, listButton.frame.minX - left - 16), height: height)
+        // Only as wide as its text, which leaves the rest of the bar for dragging the window.
+        let titleWidth = ceil(titleButton.attributedTitle.size().width) + 6
+        let room = max(0, listButton.frame.minX - left - 16)
+        titleButton.frame = NSRect(x: left, y: y, width: min(titleWidth, room), height: height)
         editor.frame = NSRect(x: 0, y: bar, width: bounds.width, height: bounds.height - bar)
 
         if let list {
@@ -96,5 +105,27 @@ final class FrameView: NSView {
             attributes: [
                 .font: Theme.font(size: 12, weight: weight), .foregroundColor: color, .paragraphStyle: paragraph,
             ])
+    }
+}
+
+/// A button in the title bar. Dragging it moves the window, like the rest of the bar.
+final class TitleBarButton: NSButton {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func mouseDown(with event: NSEvent) {
+        guard let window else { return }
+        let start = event.locationInWindow
+        while let next = window.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
+            let point = next.locationInWindow
+            if next.type == .leftMouseUp {
+                if bounds.contains(convert(point, from: nil)) { sendAction(action, to: target) }
+                return
+            }
+            // A few points of movement is still a click.
+            if hypot(point.x - start.x, point.y - start.y) > 3 {
+                window.performDrag(with: event)
+                return
+            }
+        }
     }
 }
