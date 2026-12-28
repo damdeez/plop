@@ -334,8 +334,7 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
         refreshSettings()
     }
 
-    /// Nil until someone picks one, which leaves it to the Mac.
-    private var theme: ThemeChoice? { defaults.string(forKey: Key.theme).flatMap(ThemeChoice.init) }
+    private var theme: ThemeChoice { defaults.string(forKey: Key.theme).flatMap(ThemeChoice.init) ?? .auto }
 
     private func setTheme(_ theme: ThemeChoice) {
         defaults.set(theme.rawValue, forKey: Key.theme)
@@ -344,7 +343,7 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
     }
 
     private func showTheme() {
-        window.appearance = theme?.appearance
+        window.appearance = theme.appearance
         frameView.isMidnight = theme == .midnight
     }
 

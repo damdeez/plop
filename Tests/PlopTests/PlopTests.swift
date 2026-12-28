@@ -528,7 +528,7 @@ final class ControllerTests {
         #expect(frame.bounds.contains(panel.frame))
     }
 
-    @Test func themeFollowsTheMacUntilOneIsPicked() throws {
+    @Test func onlyTheAutoThemeFollowsTheMac() throws {
         func isDark(_ view: NSView) -> Bool {
             view.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         }
@@ -540,14 +540,12 @@ final class ControllerTests {
         controller.toggleSettings()
         let settings = try #require(frame.panel as? SettingsView)
         func shown() -> ThemeChoice { ThemeChoice.allCases[settings.themeControl.selectedSegment] }
-        #expect(shown() == .light)
+        #expect(shown() == .auto)
         #expect(!isDark(frame.editor))
-        NSApp.appearance = NSAppearance(named: .darkAqua)
-        #expect(shown() == .dark)
-        #expect(isDark(frame.editor))
 
-        // Each one stays, whichever the Mac is set to.
-        for (index, theme) in ThemeChoice.allCases.enumerated() {
+        // Auto comes again at the end, to check that there's a way back to it.
+        for theme in ThemeChoice.allCases + [.auto, .midnight] {
+            let index = try #require(ThemeChoice.allCases.firstIndex(of: theme))
             settings.themeControl.selectedSegment = index
             press(settings.themeControl)
             let sheet = theme == .midnight ? Theme.midnightSheet : Theme.sheet
@@ -556,7 +554,7 @@ final class ControllerTests {
                 NSApp.appearance = NSAppearance(named: name)
                 #expect(shown() == theme)
                 for editor in [frame.editor, second.frame.editor] {
-                    #expect(isDark(editor) == (theme != .light))
+                    #expect(isDark(editor) == (theme == .auto ? name == .darkAqua : theme != .light))
                     #expect(editor.textView.backgroundColor == sheet)
                 }
             }

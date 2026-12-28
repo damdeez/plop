@@ -13,7 +13,7 @@ A small macOS scratchpad that looks like a code editor and keeps what you type. 
 - **Made for lists.** Return starts the next item, and a click checks it off.
 - **Takes dictation.** The microphone in the title bar starts macOS dictation at the cursor, and stops it again.
 - **Plain text.** Each note is a `.txt` file on your Mac, and your notes are never sent anywhere. Plop only goes online when you check for updates or open a link.
-- **Light, dark or midnight.** It follows your Mac's setting until you pick a theme in Settings: Light, Dark or Midnight, which is nearly black.
+- **Light, dark or midnight.** It follows your Mac's setting, or you can pick a theme in Settings: Light, Dark or Midnight, which is nearly black.
 
 Inspired by [Boop](https://github.com/IvanMathy/Boop).
 

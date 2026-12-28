@@ -32,15 +32,24 @@ extension NoteColor {
     }
 }
 
-/// What someone can pick in Settings. Until they do, Plop is light or dark along with the Mac.
+/// What someone can pick in Settings.
 enum ThemeChoice: String, CaseIterable {
+    /// Light or dark, along with the Mac.
+    case auto
     case light, dark
     /// Dark mode with a darker sheet.
     case midnight
 
     var name: String { rawValue.capitalized }
 
-    var appearance: NSAppearance? { NSAppearance(named: self == .light ? .aqua : .darkAqua) }
+    /// For the window. Nil leaves it to the Mac.
+    var appearance: NSAppearance? {
+        switch self {
+        case .auto: nil
+        case .light: NSAppearance(named: .aqua)
+        case .dark, .midnight: NSAppearance(named: .darkAqua)
+        }
+    }
 }
 
 enum Theme {

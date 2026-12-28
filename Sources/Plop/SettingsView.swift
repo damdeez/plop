@@ -5,8 +5,7 @@ final class SettingsView: PanelView {
     struct Values: Equatable {
         var opensAtLogin: Bool
         var staysOnTop: Bool
-        /// Nil while it follows the Mac.
-        var theme: ThemeChoice?
+        var theme: ThemeChoice
         var fontSize: CGFloat
         var noteColor: NoteColor
         var isCheckingForUpdates: Bool
@@ -117,17 +116,10 @@ final class SettingsView: PanelView {
 
     override func insertBacktab(_ sender: Any?) { window?.selectPreviousKeyView(sender) }
 
-    /// The theme shown is the Mac's until someone picks one.
-    override func viewDidChangeEffectiveAppearance() {
-        super.viewDidChangeEffectiveAppearance()
-        showValues()
-    }
-
     private func showValues() {
         loginSwitch.state = values.opensAtLogin ? .on : .off
         onTopSwitch.state = values.staysOnTop ? .on : .off
-        let isDark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        themeControl.selectedSegment = ThemeChoice.allCases.firstIndex(of: values.theme ?? (isDark ? .dark : .light))!
+        themeControl.selectedSegment = ThemeChoice.allCases.firstIndex(of: values.theme)!
         updateButton.isEnabled = !values.isCheckingForUpdates
         fontSizeLabel.stringValue = "\(Int(values.fontSize)) pt"
         fontSizeStepper.doubleValue = values.fontSize
