@@ -82,12 +82,18 @@ final class NoteListView: PanelView, NSTableViewDataSource, NSTableViewDelegate,
 
     override func focus() { window?.makeFirstResponder(field) }
 
-    private func refresh() {
+    /// Looks the notes up again, for when they changed on disk. The same one stays selected.
+    func reload() {
+        let row = table.selectedRow
+        refresh(selecting: notes.indices.contains(row) ? notes[row].id : nil)
+    }
+
+    private func refresh(selecting id: String? = nil) {
         notes = search(field.stringValue)
         table.reloadData()
         let searching = !field.stringValue.isEmpty
-        let row = searching ? 0 : notes.firstIndex { $0.id == currentID } ?? 0
-        select(row)
+        let selected = id ?? (searching ? nil : currentID)
+        select(notes.firstIndex { $0.id == selected } ?? 0)
         emptyLabel.stringValue = searching ? "No notes match" : "No notes yet"
         emptyLabel.isHidden = !notes.isEmpty
         superview?.needsLayout = true
