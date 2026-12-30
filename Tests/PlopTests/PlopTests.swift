@@ -94,6 +94,40 @@ struct NoteStoreTests {
         #expect(FileManager.default.fileExists(atPath: file.path))
     }
 
+    @Test func savingNeverReplacesAFileItHasNotRead() throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try NoteStore(directory: directory)
+        var note = store.makeNote()
+        note.text = "mine"
+        // Not text, so it isn't listed either. That's no reason to write over it.
+        let binary = Data([0xFF, 0xFE, 0x00, 0xD8])
+        try binary.write(to: directory.appending(path: note.id))
+        let saved = try store.save(note)
+        #expect(saved.id != note.id)
+        #expect(saved.color == note.color)
+        #expect(try Data(contentsOf: directory.appending(path: note.id)) == binary)
+        #expect(store.notes == [saved])
+    }
+
+    /// These come back from disk with different bytes or none, which mustn't look like a change by another app.
+    @Test(arguments: ["\u{FEFF}starts with a mark", "cafe\u{301} café", "a\r\nb\rc\u{2028}d", "nul \0 inside", ""])
+    func savingAgainKeepsTheSameFile(text: String) throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: directory.appending(path: "a-teal.txt"))
+        let store = try NoteStore(directory: directory)
+        var note = try #require(store.note(id: "a-teal.txt"))
+        for more in ["x", "y"] {
+            note.text += more
+            note = try store.save(note)
+        }
+        // Deleting it elsewhere isn't a change to keep, so the text goes back where it was.
+        try FileManager.default.removeItem(at: directory.appending(path: "a-teal.txt"))
+        note = try store.save(note)
+        #expect(note.id == "a-teal.txt")
+        #expect(try NoteStore(directory: directory).notes.map(\.id) == ["a-teal.txt"])
+    }
+
     @Test func searchMatchesAllWordsInAnyOrder() throws {
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = try NoteStore(directory: directory)
@@ -616,6 +650,94 @@ final class ControllerTests {
         try Data("after".utf8).write(to: directory.appending(path: file))
         controller.reloadFromDisk()
         #expect(frame.editor.textView.string == "after")
+    }
+
+    private func write(_ text: String, to id: String) throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: directory.appending(path: id))
+    }
+
+    /// What's in the folder, by file name.
+    private func files() throws -> [String: String] {
+        let notes = try NoteStore(directory: directory).notes
+        return Dictionary(uniqueKeysWithValues: notes.map { ($0.id, $0.text) })
+    }
+
+    /// Goes one up or down from the note that's selected in the list and opens that one.
+    private func openNote(_ move: Selector, in frame: FrameView) throws {
+        let list = try #require(frame.panel as? NoteListView)
+        for key in [move, #selector(NSResponder.insertNewline(_:))] {
+            #expect(list.control(NSTextField(), textView: NSTextView(), doCommandBy: key))
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func theListOpensWhatIsInTheFileNow(afterComingBackToTheApp: Bool) throws {
+        try write("old", to: "other-teal.txt")
+        let (controller, frame) = try launch()
+        controller.newNote()
+        type("current", in: frame)
+        controller.toggleList()
+        try write("new", to: "other-teal.txt")
+        if afterComingBackToTheApp {
+            // Now the last one edited, so it's above the current note.
+            controller.reloadFromDisk()
+            try openNote(#selector(NSResponder.moveUp(_:)), in: frame)
+        } else {
+            try openNote(#selector(NSResponder.moveDown(_:)), in: frame)
+        }
+        #expect(frame.editor.textView.string == "new")
+        type("x", in: frame)
+        #expect(controller.save())
+        #expect(try files()["other-teal.txt"] == "xnew")
+        #expect(try files().count == 2)
+    }
+
+    @Test func theListKeepsUpWithTheFolder() throws {
+        try write("one", to: "a-teal.txt")
+        try write("two", to: "b-teal.txt")
+        let (controller, frame) = try launch()
+        let open = frame.editor.textView.string
+        controller.toggleList()
+        let height = try #require(frame.panel).preferredHeight
+        try write("three", to: "c-teal.txt")
+        controller.reloadFromDisk()
+        #expect(try #require(frame.panel).preferredHeight > height)
+
+        // A note that's gone can't be opened, and the one on screen stays.
+        for id in ["a-teal.txt", "b-teal.txt", "c-teal.txt"] where try files()[id] != open {
+            try FileManager.default.removeItem(at: directory.appending(path: id))
+        }
+        try openNote(#selector(NSResponder.moveDown(_:)), in: frame)
+        #expect(frame.title == "That note isn't there anymore")
+        #expect(frame.editor.textView.string == open)
+        #expect(try files().count == 1)
+    }
+
+    @Test func typingKeepsWhatAnotherAppWrote() throws {
+        try write("before", to: "note-teal.txt")
+        let (controller, frame) = try launch()
+        try write("from elsewhere", to: "note-teal.txt")
+        type("mine ", in: frame)
+        #expect(controller.save())
+        #expect(try files() == ["note-teal.txt": "from elsewhere", "note-2-teal.txt": "mine before"])
+
+        // Typing goes on in the copy, with its color, cursor and undo.
+        #expect(frame.noteColor == .teal)
+        #expect(frame.editor.textView.selectedRange() == NSRange(location: 5, length: 0))
+        #expect(frame.editor.textView.undoManager?.canUndo == true)
+        type("own ", in: frame)
+        #expect(controller.prepareToQuit())
+        #expect(try files() == ["note-teal.txt": "from elsewhere", "note-2-teal.txt": "mine own before"])
+        #expect(try launch().frame.editor.textView.string == "mine own before")
+    }
+
+    @Test func anEmptyNoteThatAnotherAppFilledIsKept() throws {
+        try write("", to: "inbox-teal.txt")
+        let (controller, _) = try launch()
+        try write("from elsewhere", to: "inbox-teal.txt")
+        #expect(controller.prepareToQuit())
+        #expect(try files() == ["inbox-teal.txt": "from elsewhere"])
     }
 
     @Test func voiceOverCanOpenANoteFromTheList() throws {

@@ -128,8 +128,13 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
             return true
         }
         do {
-            try store.save(current)
+            let saved = try store.save(current)
             markSaved()
+            if saved.id != current.id {
+                current = saved
+                rememberPlace()
+                showMessage("Changed in another app. Kept both.")
+            }
             return true
         } catch {
             saveError = error
@@ -190,6 +195,7 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
             showMessage("Can't read the notes folder")
             return
         }
+        (frameView.panel as? NoteListView)?.reload()
         if let onDisk = store.note(id: current.id) {
             if onDisk.text != current.text { show(onDisk, selection: editor.textView.selectedRange()) }
         } else if wasOnDisk {
@@ -300,8 +306,14 @@ final class NotesController: NSObject, NSWindowDelegate, NSMenuItemValidation {
 
     private func open(_ note: Note) {
         closePanel()
-        guard note.id != current.id, leaveCurrentNote() else { return }
-        show(note)
+        guard note.id != current.id else { return }
+        // The file may have changed since the list was made.
+        guard let latest = store.refresh(id: note.id) else {
+            showMessage("That note isn't there anymore")
+            return
+        }
+        guard leaveCurrentNote() else { return }
+        show(latest)
     }
 
     @objc func moveToTrash() {
